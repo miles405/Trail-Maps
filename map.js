@@ -17,7 +17,7 @@
 
   function init(el) {
     const src = { satellite: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Imagery © Esri, Vantor, Earthstar Geographics' } };
-    for (const s of ['trails', 'joints', 'maybe', 'pick', 'live', 'cut', 'draft', 'stroke', 'acc']) src[s] = { type: 'geojson', data: EMPTY, tolerance: 0.1, maxzoom: 20 };
+    for (const s of ['trails', 'joints', 'maybe', 'pick', 'live', 'cut', 'draft', 'stroke', 'acc', 'lm']) src[s] = { type: 'geojson', data: EMPTY, tolerance: 0.1, maxzoom: 20 };
     const cap = { 'line-cap': 'round', 'line-join': 'round' }, open = ['==', ['get', 'open'], true];
     map = new maplibregl.Map({
       container: el, center: [0, 0], zoom: 2, maxZoom: 21, minZoom: 2, maxPitch: 60, attributionControl: false, fadeDuration: 100, pitchWithRotate: false,
@@ -38,6 +38,7 @@
           { id: 'arrows', type: 'symbol', source: 'trails', filter: ['!=', ['get', 'dir'], 'both'], minzoom: 14, layout: { 'symbol-placement': 'line', 'symbol-spacing': 70, 'icon-image': 'arrow', 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.45, 18, 0.8], 'icon-rotate': ['case', ['==', ['get', 'dir'], 'reverse'], 180, 0], 'icon-allow-overlap': true, 'icon-keep-upright': false, 'icon-rotation-alignment': 'map' }, paint: {} },
           { id: 'joints', type: 'circle', source: 'joints', minzoom: 14.5, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 14.5, 2.5, 18, 6.5], 'circle-color': '#ffffff', 'circle-stroke-color': '#5b6a78', 'circle-stroke-width': 2.5 } },
           { id: 'names', type: 'symbol', source: 'trails', minzoom: 13.5, layout: { 'symbol-placement': 'line', 'symbol-spacing': 260, 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 14, 'text-offset': [0, 1.1], 'text-max-angle': 40 }, paint: { 'text-halo-width': 1.8 } },
+          { id: 'lm', type: 'symbol', source: 'lm', minzoom: 11, layout: { 'icon-image': ['concat', 'lm-', ['get', 'icon']], 'icon-size': ['interpolate', ['linear'], ['zoom'], 12, 0.6, 16, 1], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'text-field': ['step', ['zoom'], '', 14, ['get', 'name']], 'text-font': FONT, 'text-size': 14, 'text-anchor': 'top', 'text-offset': [0, 1.2], 'text-optional': true, 'text-max-width': 9 }, paint: { 'text-halo-width': 1.8 } },
           { id: 'maybe', type: 'circle', source: 'maybe', paint: { 'circle-radius': 13, 'circle-color': '#f08a00', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2.5 } },
           { id: 'maybe-q', type: 'symbol', source: 'maybe', layout: { 'text-field': '?', 'text-font': FONT, 'text-size': 17, 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#fff' } }
         ]
@@ -46,8 +47,23 @@
     map.touchPitch.disable();
     map.addControl(new maplibregl.ScaleControl({ unit: 'imperial', maxWidth: 90 }), 'top-left');
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-left');
-    ready = new Promise(ok => map.once('load', () => { map.addImage('arrow', arrow(), { sdf: true, pixelRatio: 2 }); paint(); ok(); }));
+    ready = new Promise(ok => map.once('load', () => { map.addImage('arrow', arrow(), { sdf: true, pixelRatio: 2 }); for (const k in ICONS) map.addImage('lm-' + k, badge(k), { pixelRatio: 3 }); paint(); ok(); }));
     return ready;
+  }
+  // Landmark pictures: original line drawings on a coloured disc
+  const ICONS = {
+    place: ['Place', '#5a6b7b', 'M12 4l2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.6-.8z'], home: ['Home', '#0b66d0', 'M4 12l8-7 8 7M6.5 10.5V19h11v-8.5M10.5 19v-5h3v5'],
+    barn: ['Barn', '#a63a2b', 'M4 19v-8l3-4 5-2.5L17 7l3 4v8zM9 19v-6h6v6M9 13l6 6M15 13l-6 6'], gate: ['Gate', '#7a5a35', 'M5 5v14M19 5v14M5 8h14M5 12h14M5 16h14M5 16L19 8'],
+    water: ['Water', '#0a7f9e', 'M12 4c3.5 4.5 5.5 7 5.5 10a5.5 5.5 0 01-11 0c0-3 2-5.5 5.5-10z'], bridge: ['Bridge', '#6a5b95', 'M3 10h18M3 18v-3c0-3 2-5 4.500-5M21 18v-3c0-3-2-5-4.500-5M8 18c0-5 8-5 8 0M3 7h18'],
+    tree: ['Trees', '#2c7a45', 'M12 4l5.500 7h-3l4 5.500h-13L9.500 11h-3zM12 16.500V20'], fire: ['Campfire', '#c4560a', 'M12 4c1 3.500 4.500 5 4.500 8.500a4.500 4.500 0 01-9 0C7.500 10 10.500 8 12 4zM5 20l14-3M5 17l14 3'],
+    view: ['View', '#3f6e8c', 'M3 18l6-10 4 6 2.500-3.500L21 18z'], hazard: ['Hazard', '#c02a20', 'M12 5L3.500 19h17zM12 10v4.500M12 16.800v.1'],
+    bench: ['Rest spot', '#8a6d1f', 'M4 9h16M4 13h16M6.500 13v6M17.500 13v6M6 9V6M18 9V6'], charge: ['Charging', '#1c8a5a', 'M13 4l-7 9h5l-1 7 7-9h-5z']
+  };
+  function badge(k) {
+    const c = document.createElement('canvas'); c.width = c.height = 102; const x = c.getContext('2d'); x.scale(3, 3);
+    x.beginPath(); x.arc(17, 17, 14.5, 0, 7); x.fillStyle = ICONS[k][1]; x.fill(); x.lineWidth = 2.2; x.strokeStyle = '#fff'; x.stroke();
+    x.translate(17 - 9.6, 17 - 9.6); x.scale(0.8, 0.8); x.lineWidth = 2.1; x.lineCap = x.lineJoin = 'round'; x.stroke(new Path2D(ICONS[k][2]));
+    return x.getImageData(0, 0, 102, 102);
   }
   function arrow() {
     const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d');
@@ -63,17 +79,29 @@
     P('trail-edge', 'line-color', ['case', ['get', 'island'], '#f08a00', c.edge]);
     P('trail-closed', 'line-color', c.closed);
     P('arrows', 'icon-color', c.arrow);
-    P('names', 'text-color', c.text); P('names', 'text-halo-color', c.halo);
+    P('names', 'text-color', c.text); P('names', 'text-halo-color', c.halo); P('lm', 'text-color', c.text); P('lm', 'text-halo-color', c.halo);
   }
   const set = (id, features) => { last[id] = features; map.getSource(id).setData({ type: 'FeatureCollection', features }); };
 
   TM.map = {
-    init, get gl() { return map; }, last,
+    init, get gl() { return map; }, last, ICONS,
     theme(isDark, isSat) { dark = isDark; sat = isSat; if (map && map.getLayer('land') && map.hasImage('arrow')) paint(); },
     draw(m, lay, islands, sugg) {
       set('trails', m.trails.filter(t => lay.full[t.id]).map(t => line(lay.full[t.id], { id: t.id, name: t.name, open: !!t.open, dir: t.dir, island: islands.includes(t.id) })));
       set('joints', m.junctions.map(j => point(j.pos, { id: j.id })));
       set('maybe', sugg.map(s => point(s.pos, { id: s.id })));
+      this.places(m.landmarks);
+    },
+    places(l, hide) { set('lm', l.filter(x => x.id !== hide).map(x => point(x.pos, { id: x.id, name: x.name, icon: ICONS[x.icon] ? x.icon : 'place' }))); },
+    pin(pos) {
+      const e = document.createElement('div'); e.className = 'pin'; e.setAttribute('aria-label', 'Dropped pin');
+      e.innerHTML = '<svg viewBox="0 0 44 56"><ellipse cx="22" cy="52" rx="7" ry="2.500" fill="rgba(0,0,0,.3)"/><path d="M22 51C20 40 6 34 6 20a16 16 0 0132 0c0 14-14 20-16 31z" fill="#d92f25" stroke="#fff" stroke-width="2.500"/><circle cx="22" cy="20" r="6" fill="#fff"/></svg>';
+      return new maplibregl.Marker({ element: e, anchor: 'bottom', offset: [0, 4] }).setLngLat(pos).addTo(map);
+    },
+    // Slide the map only if the spot is hidden behind a panel
+    reveal(pos) {
+      const p = this.pad(), q = map.project(pos);
+      if (q.x < 25 || q.x > innerWidth - 25 || q.y < p.top || q.y > innerHeight - p.bottom - 10) this.go(pos, map.getZoom(), 350);
     },
     pick(lines) { set('pick', (lines || []).map(l => line(l))); },
     live(l) { set('live', l && l.length > 1 ? [line(l)] : []); },
@@ -107,7 +135,7 @@
       let best = null, bd = Infinity;
       for (const x of f) {
         const g = x.geometry, segs = g.type === 'Point' ? [[g.coordinates, g.coordinates]] : (g.type === 'LineString' ? [g.coordinates] : g.coordinates).flatMap(l => l.slice(1).map((q, i) => [l[i], q]));
-        for (const [a, b] of segs) { const A = map.project(a), B = map.project(b), d = G.segProject([pt.x, pt.y], [A.x, A.y], [B.x, B.y]).d; if (d < bd) { bd = d; best = x.properties.id; } }
+        for (const [a, b] of segs) { const A = map.project(a), B = map.project(b), d = G.segProject([pt.x, pt.y], [A.x, A.y], [B.x, B.y]).d; if (d < bd && (g.type !== 'Point' || d <= r)) { bd = d; best = x.properties.id; } }
       }
       return best;
     },

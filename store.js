@@ -5,7 +5,7 @@
   const TM = (self.TM = self.TM || {});
   const PRE = 'trail-maps-nav';
   let db = null, space = null;
-  const EMPTY = () => ({ v: 1, trails: [], junctions: [], rejected: [] });
+  const EMPTY = () => ({ v: 1, trails: [], junctions: [], rejected: [], landmarks: [], pin: null, favs: [], recents: [] });
 
   function open(name) {
     return new Promise((ok, no) => {
@@ -38,13 +38,14 @@
     get space() { return space; },
     async use(name) { if (db) db.close(); db = await open(name); space = name; db.onclose = () => { db = null; }; },
     async reopen() { if (!db) db = await open(space); },
-    async loadMap() { return (await req(db.transaction('kv').objectStore('kv').get('map'))) || EMPTY(); },
+    async loadMap() { return Object.assign(EMPTY(), await req(db.transaction('kv').objectStore('kv').get('map'))); },
     /* Save the map, plus any new rides, and clear a finished recording: all or nothing */
     saveMap(map, extra) {
       extra = extra || {};
       return this.reopen().then(() => tx(['kv', 'passes', 'sessions', 'fixes'], t => {
         t.objectStore('kv').put(map, 'map');
         (extra.passes || []).forEach(p => t.objectStore('passes').put(p));
+        (extra.photos || []).forEach(p => t.objectStore('kv').put(p.data, 'photo_' + p.id));
         if (extra.endSession) wipe(t, extra.endSession);
       }));
     },
@@ -52,12 +53,16 @@
       const s = db.transaction('passes').objectStore('passes');
       return (await Promise.all(ids.map(i => req(s.get(i))))).filter(Boolean);
     },
+    async photo(id) { await this.reopen(); return req(db.transaction('kv').objectStore('kv').get('photo_' + id)); },
     // Rides no trail uses any more (only run at start-up, so Undo always works while the app is open)
     async tidy(map) {
       const keep = new Set(map.trails.flatMap(t => t.passIds || []));
       const all = await req(db.transaction('passes').objectStore('passes').getAllKeys());
       const drop = all.filter(k => !keep.has(k));
       if (drop.length) await tx(['passes'], t => { drop.forEach(k => t.objectStore('passes').delete(k)); });
+      const pics = new Set((map.landmarks || []).map(l => 'photo_' + l.photo));
+      const old = (await req(db.transaction('kv').objectStore('kv').getAllKeys())).filter(k => String(k).startsWith('photo_') && !pics.has(k));
+      if (old.length) await tx(['kv'], t => { old.forEach(k => t.objectStore('kv').delete(k)); });
     },
     /* Recording: each GPS point is written the moment it arrives */
     async startSession(s) { await this.reopen(); return tx(['sessions'], t => { t.objectStore('sessions').put(s); }); },
@@ -70,8 +75,9 @@
     set(k, v) { this.settings[k] = v; try { localStorage.setItem(PRE + ':settings', JSON.stringify(this.settings)); } catch (e) { /* private mode */ } },
 
     async backup() {
-      const map = await this.loadMap(), ids = map.trails.flatMap(t => t.passIds || []);
-      return { app: 'Trail Maps', format: 1, made: new Date().toISOString(), version: TM.VERSION, practice: space !== 'home', map, passes: await this.passes(ids) };
+      const map = await this.loadMap(), ids = map.trails.flatMap(t => t.passIds || []), photos = [];
+      for (const l of map.landmarks) if (l.photo) { const data = await this.photo(l.photo); if (data) photos.push({ id: l.photo, data }); }
+      return { app: 'Trail Maps', format: 1, made: new Date().toISOString(), version: TM.VERSION, practice: space !== 'home', map, passes: await this.passes(ids), photos };
     },
     check(b) {
       if (!b || b.app !== 'Trail Maps' || !b.map || !Array.isArray(b.map.trails)) throw new Error("This isn't a Trail Maps backup file.");
@@ -90,7 +96,17 @@
       }
       map.rejected = (b.map.rejected || []).filter(r => pt(r.pos) && Array.isArray(r.trails));
       const passes = (b.passes || []).filter(p => p && typeof p.id === 'string' && Array.isArray(p.points));
-      return { map, passes, made: b.made, practice: !!b.practice };
+      const word = x => typeof x === 'string' && /^\w+$/.test(x);
+      const photos = (Array.isArray(b.photos) ? b.photos : []).filter(p => p && word(p.id) && typeof p.data === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.data)), pics = new Set(photos.map(p => p.id));
+      for (const l of b.map.landmarks || []) {
+        if (!l || !word(l.id) || ids.has(l.id) || !pt(l.pos)) throw new Error('This backup file is damaged, so nothing was changed.');
+        ids.add(l.id);
+        map.landmarks.push({ id: l.id, pos: [l.pos[0], l.pos[1]], name: String(l.name || 'Landmark').slice(0, 60), icon: word(l.icon) ? l.icon : 'place', note: String(l.note || '').slice(0, 1000), photo: pics.has(l.photo) ? l.photo : null, created: num(l.created) ? l.created : Date.now() });
+      }
+      if (b.map.pin && pt(b.map.pin.pos)) map.pin = { pos: b.map.pin.pos, at: num(b.map.pin.at) ? b.map.pin.at : Date.now() };
+      map.favs = (Array.isArray(b.map.favs) ? b.map.favs : []).filter(i => ids.has(i));
+      map.recents = (Array.isArray(b.map.recents) ? b.map.recents : []).filter(x => x && num(x.at) && (x.id ? ids.has(x.id) : pt(x.pos))).map(x => x.id ? { id: x.id, at: x.at } : { pos: x.pos, at: x.at }).slice(0, 20);
+      return { map, passes, photos, made: b.made, practice: !!b.practice };
     }
   };
   function wipe(t, sid) {

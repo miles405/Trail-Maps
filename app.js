@@ -8,7 +8,7 @@
     x: 'M6 6l12 12M18 6L6 18', gear: 'M4 7h9M17 7h3M4 12h3M11 12h9M4 17h7M15 17h5M15 5v4M9 10v4M13 15v4', search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM16.5 16.5L21 21',
     next: 'M9 5l7 7-7 7', warn: 'M12 4L2.5 20h19zM12 10v5M12 17.6v.2', layers: 'M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5', me: 'M20.5 3.5L3 11l7.5 2.5L13 21z',
     ride: 'M4 18c5 0 3-6 8-6s3-6 8-6M4 18v.01M20 6v.01', cut: 'M6 4v16M18 4v16M6 12h12', draw: 'M4 20l1-5L16 4l4 4L9 19z', del: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', undo: 'M8 5L4 9l4 4M4 9h10a5 5 0 010 10h-4', redo: 'M16 5l4 4-4 4M20 9H10a5 5 0 000 10h4',
-    joint: 'M12 9a3 3 0 100 6 3 3 0 000-6zM12 3v6M12 15v6M3 12h6M15 12h6', move: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3', join: 'M5 5l7 7M19 5l-7 7M12 12v8M9 17l3 3 3-3', out: 'M12 15V3M8 7l4-4 4 4M5 13v7h14v-7', in: 'M12 3v12M8 11l4 4 4-4M5 13v7h14v-7', phone: 'M7 3h10v18H7zM11 18h2'
+    joint: 'M12 9a3 3 0 100 6 3 3 0 000-6zM12 3v6M12 15v6M3 12h6M15 12h6', move: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3', join: 'M5 5l7 7M19 5l-7 7M12 12v8M9 17l3 3 3-3', out: 'M12 15V3M8 7l4-4 4 4M5 13v7h14v-7', in: 'M12 3v12M8 11l4 4 4-4M5 13v7h14v-7', star: 'M12 4l2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.6-.8z', pin: 'M12 20c-1-5-5-6.5-5-10.5a5 5 0 0110 0c0 4-4 5.500-5 10.500zM12 9.500v.1', phone: 'M7 3h10v18H7zM11 18h2'
   };
   const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[n]}"/></svg>`;
   const S = { map: null, lay: null, sugg: [], isl: [], undo: [], redo: [], view: 'home', p: {}, rec: null, fix: null, follow: false, gpsMsg: '', q: '', sim: null, detent: 1, saveErr: false, update: null };
@@ -23,7 +23,7 @@
   /* ---------- saving, undo ---------- */
   function recompute() {
     S.lay = N.layout(S.map); S.isl = N.islands(S.map, S.lay); S.sugg = N.suggest(S.map, R());
-    M.draw(S.map, S.lay, S.isl, S.sugg);
+    M.draw(S.map, S.lay, S.isl, S.sugg); drawPin();
   }
   let chain = Promise.resolve();
   function persist(extra) {
@@ -34,7 +34,7 @@
   let lastKey = null, lastAt = 0;
   function commit(next, label, o) {
     o = o || {};
-    if (!(o.key && o.key === lastKey && Date.now() - lastAt < 4000)) S.undo.push({ map: S.map, label });
+    if (!(o.key && o.key === lastKey && Date.now() - lastAt < 4000)) S.undo.push({ map: S.map, label, all: o.all });
     lastKey = o.key || null; lastAt = Date.now();
     if (S.undo.length > 50) S.undo.shift();
     S.redo = []; S.map = { ...S.map, ...next }; recompute();
@@ -44,9 +44,11 @@
   const patchTrail = (id, p) => ({ trails: S.map.trails.map(t => t.id === id ? { ...t, ...p } : t) });
   function swap(from, to, word, back) {
     const u = from.pop(); if (!u) return;
-    to.push({ map: S.map, label: u.label }); S.map = u.map; lastKey = null; recompute(); persist();
+    to.push({ map: S.map, label: u.label, all: u.all });
+    // Pins, favorites and recents aren't edits, so undo leaves them as they are now
+    S.map = u.all ? u.map : { ...u.map, pin: S.map.pin, favs: S.map.favs, recents: S.map.recents }; lastKey = null; recompute(); persist();
     toast(word + (u.label ? ': ' + u.label : ''), ...back);
-    if ((S.p.id && !trail(S.p.id) && !joint(S.p.id)) || !['home', 'trail', 'joint', 'settings'].includes(S.view)) show('home'); else render();
+    if ((S.p.id && !trail(S.p.id) && !joint(S.p.id) && !lm(S.p.id)) || (S.view === 'pin' && !S.map.pin) || !['home', 'trail', 'joint', 'settings', 'lm', 'pin'].includes(S.view)) show('home'); else render();
   }
   const undo = () => swap(S.undo, S.redo, 'Undone', ['Redo', redo]);
   const redo = () => swap(S.redo, S.undo, 'Redone', ['Undo', undo]);
@@ -112,7 +114,8 @@
 
   function onFix(p) {
     const old = S.fix; S.fix = p; S.fixAt = Date.now();
-    M.me(p, (p.spd || 0) > 0.8);
+    M.me(p, (p.spd || 0) > 0.8); spotInfo();
+    if (S.wantHere && !practice()) { if (S.view !== 'home' || Date.now() - S.wantHere > 30000) S.wantHere = 0; else if (p.acc <= 12 || (p.acc <= 30 && Date.now() - S.wantHere > 6000)) here(p); }
     if (S.follow) {
       if (!old || S.firstFollow) { S.firstFollow = false; S.fz = Math.max(M.gl.getZoom(), 17.5); M.go([p.lng, p.lat], S.fz); }
       else M.go([p.lng, p.lat], S.fz || M.gl.getZoom(), 700);
@@ -279,7 +282,7 @@
   function show(view, p) {
     if (V[S.view] && V[S.view].leave) V[S.view].leave();
     S.view = view; S.p = p || {}; if (view === 'home') { S.detent = 1; M.pick(null); }
-    render(true); if (V[view].enter) V[view].enter();
+    render(true); if (V[view].enter) { V[view].enter(); size(); }
   }
   function render(fresh) {
     const b = $('#body'), y = b.scrollTop, a = document.activeElement, id = a && b.contains(a) ? a.id : null, sel = id && a.selectionStart;
@@ -316,26 +319,41 @@
   const stepper = (v) => `<div class="step"><button data-act="lim" data-d="-1" aria-label="Lower limit">−</button><output>${v} <small>mph limit</small></output><button data-act="lim" data-d="1" aria-label="Raise limit">+</button></div>`;
   const len = t => S.lay.pieces.filter(p => p.trail === t.id).reduce((a, p) => a + p.length, 0);
 
+  /* One row for any trail, landmark or recent pin */
+  const lmIcon = k => { const c = M.ICONS[k] || M.ICONS.place; return `<i class="lmi" style="background:${c[1]}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${c[2]}"/></svg></i>`; };
+  const starred = id => S.map.favs.includes(id);
+  function row(x) {
+    if (x.pos && !x.id) { const n = nearest(x.pos); return `<button class="item" data-act="repin" data-at="${x.at}"><i class="lmi" style="background:#d92f25">${ic('pin')}</i><span><b>Dropped pin</b><small>${n ? (n.d < 5 ? 'On ' : 'Near ') + esc(n.name) : 'No trail nearby'}</small></span>${ic('next')}</button>`; }
+    const t = trail(x.id), l = t ? null : lm(x.id); if (!t && !l) return '';
+    if (t) return `<button class="item" data-act="open" data-id="${t.id}"><i class="sign">${t.limit}</i><span><b>${esc(t.name)}</b><small>${D(len(t))}${t.dir !== 'both' ? ', one-way' : ''}${t.open ? '' : ', closed'}</small></span>${ic('next')}</button>`;
+    const n = nearest(l.pos); return `<button class="item" data-act="open" data-id="${l.id}">${lmIcon(l.icon)}<span><b>${esc(l.name)}</b><small>${n ? (n.d < 5 ? 'On ' : 'Near ') + esc(n.name) : 'Landmark'}</small></span>${ic('next')}</button>`;
+  }
+  const list = rows => `<div class="list">${rows.join('')}</div>`;
   V.home = {
     html() {
-      const q = S.q.trim().toLowerCase(), all = S.map.trails, list = all.filter(t => t.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
-      let h = `<div class="search"><label>${ic('search')}<input id="q" type="text" placeholder="Search trails" value="${esc(S.q)}" autocomplete="off" autocorrect="off" enterkeyhint="search" aria-label="Search trails"></label><button class="x" data-act="settings" aria-label="Settings and backup">${ic('gear')}</button></div>`;
-      if (!q) {
-        h += `<button class="btn rec wide" data-act="rec">${ic('ride')} Record a trail</button>`;
-        if (isIOS && !standalone() && !practice()) h += `<p class="warn">${ic('phone')}<span><b>Add this to your Home Screen before you map anything.</b> Tap Share, then Add to Home Screen, and open it from the new icon. Trails saved in Safari don't carry over.</span></p>`;
-        let w = '';
-        if (S.sugg.length) w += `<button class="item" data-act="review">${ic('warn')}<span><b>${S.sugg.length} ${S.sugg.length === 1 ? 'junction' : 'junctions'} to check</b><small>Do these trails connect?</small></span>${ic('next')}</button>`;
-        for (const id of S.isl) w += `<button class="item" data-act="open" data-id="${id}">${ic('warn')}<span><b>${esc(trail(id).name)} isn't connected</b><small>No junction joins it to your other trails</small></span>${ic('next')}</button>`;
-        if (w) h += `<div class="list warn">${w}</div>`;
+      const q = S.q.trim().toLowerCase(), by = (a, b) => a.name.localeCompare(b.name), T = S.map.trails.slice().sort(by), L = S.map.landmarks.slice().sort(by);
+      let h = `<div class="search"><label>${ic('search')}<input id="q" type="text" placeholder="Search trails and landmarks" value="${esc(S.q)}" autocomplete="off" autocorrect="off" enterkeyhint="search" aria-label="Search trails and landmarks"></label>${q ? `<button class="x" data-act="noq" aria-label="Clear search">${ic('x')}</button>` : `<button class="x" data-act="settings" aria-label="Settings and backup">${ic('gear')}</button>`}</div>`;
+      if (q) {
+        const rank = n => { n = n.toLowerCase(); return n.startsWith(q) ? 0 : n.includes(' ' + q) ? 1 : 2; };
+        const hit = T.concat(L).filter(x => x.name.toLowerCase().includes(q) || (x.note || '').toLowerCase().includes(q)).sort((a, b) => rank(a.name) - rank(b.name) || by(a, b));
+        return h + (hit.length ? list(hit.map(x => row({ id: x.id }))) : `<p class="soft">Nothing called "${esc(S.q)}".</p>`);
       }
-      if (list.length) h += `<h3>Trails <span>${S.undo.length ? `<button class="btn" data-act="undo" aria-label="Undo">${ic('undo')}</button> ` : ''}${all.length ? `<button class="btn" data-act="addj">${ic('joint')} Add junction</button>` : ''}</span></h3><div class="list">` + list.map(t =>
-        `<button class="item" data-act="open" data-id="${t.id}"><i class="sign" style="font-style:normal">${t.limit}</i><span><b>${esc(t.name)}</b><small>${D(len(t))}${t.dir !== 'both' ? ', one-way' : ''}${t.open ? '' : ', closed'}</small></span>${ic('next')}</button>`).join('') + '</div>';
-      else if (q) h += `<p class="soft">No trail called "${esc(S.q)}".</p>`;
+      h += `<button class="btn rec wide" data-act="rec">${ic('ride')} Record a trail</button><button class="btn wide" data-act="here">${ic('star')} Add landmark where I am</button>`;
+      if (isIOS && !standalone() && !practice()) h += `<p class="warn">${ic('phone')}<span><b>Add this to your Home Screen before you map anything.</b> Tap Share, then Add to Home Screen, and open it from the new icon. Trails saved in Safari don't carry over.</span></p>`;
+      let w = '';
+      if (S.sugg.length) w += `<button class="item" data-act="review">${ic('warn')}<span><b>${S.sugg.length} ${S.sugg.length === 1 ? 'junction' : 'junctions'} to check</b><small>Do these trails connect?</small></span>${ic('next')}</button>`;
+      for (const id of S.isl) w += `<button class="item" data-act="open" data-id="${id}">${ic('warn')}<span><b>${esc(trail(id).name)} isn't connected</b><small>No junction joins it to your other trails</small></span>${ic('next')}</button>`;
+      if (w) h += `<div class="list warn">${w}</div>`;
+      const favs = S.map.favs.map(id => row({ id })).filter(Boolean), rec = S.map.recents.map(row).filter(Boolean).slice(0, 5);
+      if (favs.length) h += '<h3>Favorites</h3>' + list(favs);
+      if (rec.length) h += '<h3>Recents <button class="btn" data-act="norec">Clear</button></h3>' + list(rec);
+      const un = S.undo.length ? `<button class="btn" data-act="undo" aria-label="Undo">${ic('undo')}</button> ` : '';
+      if (L.length) h += '<h3>Landmarks</h3>' + list(L.map(x => row({ id: x.id })));
+      if (T.length) h += `<h3>Trails <span>${un}<button class="btn" data-act="addj">${ic('joint')} Add junction</button></span></h3>` + list(T.map(x => row({ id: x.id })));
       else h += `<p class="soft">No trails yet. Tap Record, ride a trail at the speed you want as its limit, then tap Stop.</p>${S.undo.length ? `<button class="btn wide" data-act="undo">${ic('undo')} Undo</button>` : ''}` + (practice() ? '' : `<button class="btn wide" data-act="practice">Try it indoors on the practice map</button>`);
-      return h;
+      return h + '<p class="soft small">Press and hold the map to drop a pin.</p>';
     }
   };
-
   V.record = {
     html: () => `<div class="live"><i></i>${S.rec.target ? 'Riding ' + esc(trail(S.rec.target).name) + ' again' : 'Recording a trail'}</div>
       <div class="stats"><div><b id="r-time">0s</b><span>Time</span></div><div><b id="r-dist">0 ft</b><span>Distance</span></div><div><b id="r-mph">--</b><span>mph</span></div></div>
@@ -366,7 +384,7 @@
     leave() { M.pick(null); },
     html() {
       const t = trail(S.p.id), js = S.map.junctions.filter(j => j.members.some(m => m.trail === t.id)), sg = S.sugg.filter(s => s.members.some(m => m.trail === t.id));
-      let h = head(t.name) + `<p class="soft">${D(len(t))}, ${t.rides || 1} ${(t.rides || 1) === 1 ? 'ride' : 'rides'}, ${js.length} ${js.length === 1 ? 'junction' : 'junctions'}</p>`;
+      let h = head(t.name).replace('<button', star(t.id) + '<button') + `<p class="soft">${D(len(t))}, ${t.rides || 1} ${(t.rides || 1) === 1 ? 'ride' : 'rides'}, ${js.length} ${js.length === 1 ? 'junction' : 'junctions'}</p>`;
       if (S.isl.includes(t.id)) h += `<p class="warn">${ic('warn')}<span><b>Not connected to your other trails.</b> ${sg.length ? 'Check its junctions below.' : 'Ride to where it meets another trail, or tap Add junction where they should join.'}</span></p>`;
       if (sg.length) h += `<button class="btn wide" data-act="review" data-id="${t.id}">Check ${sg.length} ${sg.length === 1 ? 'junction' : 'junctions'}</button>`;
       h += `<div class="grid3"><button class="tile" data-act="again">${ic('ride')}Ride again</button><button class="tile" data-act="trim">${ic('cut')}Trim</button><button class="tile" data-act="redraw">${ic('draw')}Redraw</button></div>
@@ -478,12 +496,124 @@
       ${n ? `<button class="btn wide" data-act="reask">Ask again about ${n} ${n === 1 ? 'spot' : 'spots'} I said no to</button>` : ''}
       <div class="field"><span>Appearance</span>${seg('theme', s.theme, [['auto', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']])}</div>
       <div class="field"><span>Practice map</span><p class="soft small">Made-up trails and a pretend rider, so you can try things indoors. It's kept separate from your real map.</p>${practice() ? `<button class="btn go wide" data-act="practice">Go back to my real map</button><button class="btn wide" data-act="reset">Reset the practice map</button>` : `<button class="btn wide" data-act="practice">Open the practice map</button>`}</div>
-      <div class="field"><span>App version ${TM.VERSION}</span><button class="btn wide" data-act="check">Check for updates</button><p class="soft small">Phase 1: mapping trails. Directions and navigation come in later versions.</p></div>`;
+      <div class="field"><span>App version ${TM.VERSION}</span><button class="btn wide" data-act="check">Check for updates</button><p class="soft small">Trails, landmarks and pins. Directions and navigation come in later versions.</p></div>`;
     }
   };
 
-  /* ---------- finger drawing ---------- */
-  let ink = null, fingers = new Set();
+  /* ---------- pins and landmarks ---------- */
+  const lm = id => S.map.landmarks.find(l => l.id === id);
+  function nearest(pos) {
+    let best = null; const f = G.frame(pos);
+    for (const t of S.map.trails) { const l = S.lay.full[t.id]; if (!l) continue; const xy = l.map(f.to); for (let i = 1; i < xy.length; i++) { const d = G.segProject([0, 0], xy[i - 1], xy[i]).d; if (!best || d < best.d) best = { d, name: t.name, id: t.id }; } }
+    return best;
+  }
+  // Saved, but not an edit you would want to undo
+  function quiet(next) { S.map = { ...S.map, ...next }; drawPin(); return persist(); }
+  function seen(x) {
+    const e = x.id ? { id: x.id, at: Date.now() } : { pos: x.pos, at: x.at };
+    quiet({ recents: [e].concat(S.map.recents.filter(r => x.id ? r.id !== x.id : r.at !== x.at)).slice(0, 20) });
+  }
+  let pinMk = null;
+  function drawPin() {
+    const p = S.map.pin; if (!M.gl) return;
+    if (!p) { if (pinMk) pinMk.remove(); pinMk = null; return; }
+    if (pinMk) { pinMk.setLngLat(p.pos); return; }
+    pinMk = M.pin(p.pos);
+    const at = () => { const l = pinMk.getLngLat(); return [+l.lng.toFixed(7), +l.lat.toFixed(7)]; };
+    pinMk.on('drag', () => { S.spot = at(); spotInfo(); }); pinMk.on('dragend', () => movePin(at()));
+  }
+  function movePin(pos) { const at = S.map.pin.at; quiet({ pin: { pos, at }, recents: S.map.recents.map(r => r.at === at && r.pos ? { pos, at } : r) }); S.spot = pos; spotInfo(); }
+  function dropPin(pos) {
+    pos = pos.map(v => +v.toFixed(7)); const at = Date.now();
+    if (pinMk) { pinMk.remove(); pinMk = null; }
+    S.map = { ...S.map, pin: { pos, at } }; seen({ pos, at }); pinMk.getElement().firstChild.classList.add('fall'); show('pin');
+  }
+  function spotInfo() {
+    const d = document.getElementById('w-d'), n = document.getElementById('w-n'); if (!d || !S.spot) return;
+    const t = nearest(S.spot), f = S.fix;
+    d.textContent = f ? D(G.distLL([f.lng, f.lat], S.spot)) + ' from you' : practice() ? 'Press Play to see how far you are' : watch !== null ? 'Finding you…' : 'Tap the arrow button to see how far you are';
+    n.textContent = !t ? 'No trails mapped yet' : t.d < 5 ? 'On ' + t.name : `Closest trail: ${t.name}, ${D(t.d)} away`;
+  }
+  const spotLines = '<p><b id="w-d"></b><br><span class="soft" id="w-n"></span></p>';
+  const star = id => `<button class="x ${starred(id) ? 'on' : ''}" data-act="fav" data-id="${id}" aria-pressed="${starred(id)}" aria-label="Favorite">${ic('star')}</button>`;
+
+  V.pin = {
+    enter() { S.spot = S.map.pin.pos; spotInfo(); pinMk.setDraggable(true); M.reveal(S.spot); }, leave() { S.spot = null; if (pinMk) pinMk.setDraggable(false); },
+    after: spotInfo,
+    html: () => head('Dropped pin') + spotLines + `<button class="btn go wide" data-act="pinsave">${ic('star')} Save as landmark</button><button class="btn danger wide" data-act="pindel">Remove pin</button><p class="soft small">Drag the pin to adjust it.</p>`
+  };
+  V.lm = {
+    enter() { S.spot = lm(S.p.id).pos; spotInfo(); mks = [M.marker(S.spot, 'spot', '')]; M.reveal(S.spot); }, leave() { S.spot = null; clearMks(); },
+    after() { spotInfo(); picture(lm(S.p.id).photo); },
+    html() {
+      const l = lm(S.p.id);
+      return `<div class="head">${lmIcon(l.icon)}<h2>${esc(l.name)}</h2>${star(l.id)}<button class="x" data-act="home" aria-label="Close">${ic('x')}</button></div>` + spotLines + (l.note ? `<p class="note">${esc(l.note)}</p>` : '') + (l.photo ? '<button class="photo" data-act="zoom" aria-label="See photo larger"><img id="l-pic" alt=""></button>' : '') +
+        `<div class="grid3"><button class="tile" data-act="lmedit">${ic('draw')}Edit</button><button class="tile" data-act="lmmove">${ic('move')}Move</button><button class="tile danger" data-act="lmdel">${ic('del')}Delete</button></div>`;
+    }
+  };
+  const pics = {};
+  async function picture(id) {
+    if (!id) return; if (!pics[id]) pics[id] = await st.photo(id).catch(() => null);
+    const e = document.getElementById('l-pic'); if (!e) return;
+    if (pics[id]) { if (e.src !== pics[id]) { e.onload = size; e.src = pics[id]; } } else e.parentNode.outerHTML = '<p class="soft">The photo is missing.</p>';
+  }
+  V.lmedit = {
+    enter() { clearMks(); if (!S.p.id) mks = [M.marker(S.p.pos, 'spot', '')]; M.reveal(S.p.pos); }, leave: () => clearMks(),
+    after() { picture(S.p.f.photo); },
+    html() {
+      const p = S.p, f = p.f;
+      return head(p.id ? 'Edit landmark' : 'New landmark', 'back') + (p.acc ? `<p class="soft small">At your current spot. GPS is within ${Math.round(p.acc / G.FT)} ft; you can move it later.</p>` : '') +
+        `<label class="field"><span>Name</span><input type="text" id="l-name" maxlength="60" placeholder="${esc((M.ICONS[f.icon] || M.ICONS.place)[0])}" value="${esc(f.name)}" autocapitalize="words" autocomplete="off" enterkeyhint="done"></label>
+        <div class="field"><span>Icon</span><div class="icons">${Object.keys(M.ICONS).map(k => `<button data-act="lmicon" data-k="${k}" aria-pressed="${k === f.icon}">${lmIcon(k)}<small>${M.ICONS[k][0]}</small></button>`).join('')}</div></div>
+        <label class="field"><span>Note (optional)</span><textarea id="l-note" maxlength="1000" rows="3">${esc(f.note)}</textarea></label>
+        ${f.photo ? '<div class="photo"><img id="l-pic" alt="Photo of this landmark"></div>' : ''}<div class="${f.photo ? 'grid2' : ''}"><button class="btn wide" data-act="lmphoto">${f.photo ? 'Change photo' : 'Add photo (optional)'}</button>${f.photo ? '<button class="btn danger" data-act="lmnophoto">Remove photo</button>' : ''}</div>
+        <button class="btn go wide" data-act="lmsave">Save</button>`;
+    }
+  };
+  V.lmmove = {
+    enter() { const l = lm(S.p.id); S.p.pos = l.pos; S.spot = l.pos; spotInfo(); M.places(S.map.landmarks, l.id); mks = [M.marker(l.pos, 'drag', '', x => { S.p.pos = S.spot = x; spotInfo(); })]; M.go(l.pos, Math.max(18, M.gl.getZoom())); },
+    leave() { clearMks(); S.spot = null; M.places(S.map.landmarks); }, after: spotInfo,
+    html: () => head('Move ' + lm(S.p.id).name, 'back') + '<p class="soft">Drag the blue ring, or tap the map.</p>' + spotLines + `<div class="grid2"><button class="btn" data-act="lmhere">To where I am</button><button class="btn go" data-act="lmmoved">Save</button></div>`
+  };
+  // Shrinks the photo and drops hidden details such as where it was taken
+  async function takePhoto(file) {
+    const url = URL.createObjectURL(file), img = new Image();
+    try {
+      await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
+      const k = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k)); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const data = c.toDataURL('image/jpeg', 0.8), id = N.uid('ph'); if (S.view !== 'lmedit') return;
+      pics[id] = data; S.p.f.photo = id; S.p.f.fresh = { id, data }; render();
+    } catch (e) { toast("That photo couldn't be opened"); } finally { URL.revokeObjectURL(url); }
+  }
+  const newLm = (pos, more) => show('lmedit', Object.assign({ pos, f: { name: '', icon: 'place', note: '', photo: null }, from: ['home'] }, more));
+  function here(p) { S.wantHere = 0; newLm([p.lng, p.lat], { acc: p.acc }); }
+
+  /* Press and hold to drop a pin. Any sliding, second finger or zooming cancels it. */
+  function holdEvents() {
+    const c = M.gl.getCanvasContainer(); let timer = null, x0, y0, id = null, down = new Set(), lastUp = 0, held = false, slid = false;
+    const stop = () => { clearTimeout(timer); timer = null; };
+    const pos = e => { const r = c.getBoundingClientRect(), l = M.gl.unproject([e.clientX - r.left, e.clientY - r.top]); return [l.lng, l.lat]; };
+    c.addEventListener('pointerdown', e => {
+      down.add(e.pointerId); S.held = false; stop();
+      if (down.size > 1 || e.button > 0 || e.timeStamp - lastUp < 350 || S.rec || ink || !['home', 'pin', 'trail', 'joint', 'lm'].includes(S.view) || e.target.closest('.pin,.mk')) return;
+      x0 = e.clientX; y0 = e.clientY; id = e.pointerId; const at = pos(e);
+      timer = setTimeout(() => { timer = null; if (M.gl.isZooming() || M.gl.isRotating()) return; held = true; slid = false; S.held = true; M.gl.dragPan.disable(); S.follow = false; buttons(); dropPin(at); }, 550);
+    });
+    addEventListener('pointermove', e => {
+      if (e.pointerId !== id) return; const far = Math.hypot(e.clientX - x0, e.clientY - y0);
+      if (timer && far > 8) stop();
+      if (held && (slid || far > 14) && S.map.pin && pinMk) { slid = true; const q = pos(e); pinMk.setLngLat(q); S.spot = q; spotInfo(); }
+    });
+    const up = e => {
+      down.delete(e.pointerId); lastUp = e.timeStamp; if (e.pointerId !== id) return; stop(); id = null;
+      if (held) { held = false; M.gl.dragPan.enable(); if (slid && S.map.pin && pinMk) { const l = pinMk.getLngLat(); movePin([+l.lng.toFixed(7), +l.lat.toFixed(7)]); } }
+    };
+    addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    for (const n of ['zoomstart', 'rotatestart', 'dragstart']) M.gl.on(n, e => { if (e.originalEvent) stop(); });
+  }
+
+  /* ---------- finger drawing ---------- */  let ink = null, fingers = new Set();
   function drawing(on) { ink = on ? [] : null; fingers.clear(); if (on) M.gl.dragPan.disable(); else M.gl.dragPan.enable(); }
   function inkEvents() {
     const c = M.gl.getCanvasContainer(), pt = e => { const r = c.getBoundingClientRect(), l = M.gl.unproject([e.clientX - r.left, e.clientY - r.top]); return [l.lng, l.lat]; };
@@ -507,7 +637,7 @@
   /* ---------- backup ---------- */
   async function exportFile() {
     const b = await st.backup();
-    if (!b.map.trails.length) { toast('There are no trails to back up yet'); return; }
+    if (!b.map.trails.length && !b.map.landmarks.length) { toast('There is nothing to back up yet'); return; }
     const d = new Date(), name = `Trail-Maps-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}${b.practice ? '-practice' : ''}.json`;
     const f = new File([JSON.stringify(b)], name, { type: 'application/json' });
     if (isIOS && navigator.canShare && navigator.canShare({ files: [f] })) {
@@ -521,14 +651,14 @@
   async function importFile(f) {
     let b; try { let j; try { j = JSON.parse(await f.text()); } catch (e) { throw new Error("This isn't a Trail Maps backup file."); } b = st.check(j); } catch (e) { ask("Can't import", e.message, [['OK', 'go']]); return; }
     if (b.practice !== practice()) { ask("Can't import here", b.practice ? 'This is a backup of the practice map. Open the practice map first, so it never mixes with your real trails.' : 'This is a backup of your real map. Go back to your real map first, then import it.', [['OK', 'go']]); return; }
-    const n = b.map.trails.length, m = S.map.trails.length;
-    if (await ask('Import this backup?', `It has ${n} ${n === 1 ? 'trail' : 'trails'}${b.made ? ' from ' + new Date(b.made).toLocaleDateString() : ''}.` + (m ? `\n\nIt replaces the ${m} ${m === 1 ? 'trail' : 'trails'} on this phone. You can undo until you close the app.` : ''), [[m ? 'Replace my map' : 'Import', 'go'], ['Cancel']]) !== 0) return;
-    if (await commit(b.map, 'Backup imported', { extra: { passes: b.passes } })) { show('home'); M.fit(S.map.trails.map(t => t.line)); }
+    const n = b.map.trails.length, m = S.map.trails.length, k = b.map.landmarks.length, c = S.map.landmarks.length;
+    if (await ask('Import this backup?', `It has ${n} ${n === 1 ? 'trail' : 'trails'} and ${k} ${k === 1 ? 'landmark' : 'landmarks'}${b.made ? ' from ' + new Date(b.made).toLocaleDateString() : ''}.` + (m || c ? `\n\nIt replaces the ${m} ${m === 1 ? 'trail' : 'trails'} and ${c} ${c === 1 ? 'landmark' : 'landmarks'} on this phone. You can undo until you close the app.` : ''), [[m || c ? 'Replace my map' : 'Import', 'go'], ['Cancel']]) !== 0) return;
+    if (await commit(b.map, 'Backup imported', { all: true, extra: { passes: b.passes, photos: b.photos } })) { show('home'); M.fit(S.map.trails.map(t => t.line)); }
   }
 
   /* ---------- switching maps ---------- */
   async function openSpace(name) {
-    await chain; gpsOff(); S.follow = false; S.fix = null; M.me(null); clearInterval(simTimer); S.sim = null;
+    await chain; gpsOff(); S.follow = false; S.fix = null; S.wantHere = 0; S.view = S.view === 'settings' ? 'settings' : 'home'; M.me(null); if (pinMk) { pinMk.remove(); pinMk = null; } clearInterval(simTimer); S.sim = null;
     await st.use(name); st.set('space', name);
     S.map = await st.loadMap(); S.undo = []; S.redo = []; S.q = '';
     if (name !== 'home') { if (!S.map.trails.length) await fillPractice(); simStart(); }
@@ -543,7 +673,7 @@
     rec: () => record(), stop: stopRec, save: saveRec, more: () => resume(S.rec),
     again: () => record(S.p.id),
     async discard() { if (await ask('Throw away this recording?', "It can't be brought back.", [['Keep it', 'go'], ['Throw it away', 'danger']]) === 1) discard(S.rec); },
-    open: b => show('trail', { id: b.dataset.id }),
+    open(b) { const id = b.dataset.id; seen({ id }); show(trail(id) ? 'trail' : 'lm', { id }); if (S.spot && M.gl.getZoom() < 15.5) M.go(S.spot); },
     review: b => show('review', { first: b.dataset.id || null, skip: [] }),
     yes() { const s = cur(); accept(s); S.p.at = null; render(true); },
     no() { const s = cur(); commit({ rejected: (S.map.rejected || []).concat({ pos: s.pos, trails: uniq(s.members.map(m => m.trail)) }) }, 'Marked as not connected'); S.p.at = null; render(true); },
@@ -591,6 +721,31 @@
       render();
     },
     reask() { commit({ rejected: [] }, 'You will be asked again'); render(); },
+    noq() { S.q = ''; S.detent = 1; render(true); }, norec() { quiet({ recents: [] }); render(); },
+    fav(b) { const id = b.dataset.id, on = starred(id); quiet({ favs: on ? S.map.favs.filter(x => x !== id) : S.map.favs.concat(id) }); toast(on ? 'Removed from favorites' : 'Added to favorites'); render(); },
+    repin(b) { const r = S.map.recents.find(x => String(x.at) === b.dataset.at); if (!r) return; S.map = { ...S.map, pin: { pos: r.pos, at: r.at } }; seen(r); show('pin'); },
+    pindel() { quiet({ pin: null }); show('home'); toast('Pin removed'); },
+    pinsave() { newLm(S.map.pin.pos, { fromPin: true, from: ['pin'] }); },
+    here() {
+      const ok = S.fix && (practice() || Date.now() - S.fixAt < 5000);
+      if (ok) return here(S.fix); if (practice()) { toast('Press Play to start the pretend rider'); return; }
+      S.wantHere = Date.now(); gpsOn(); toast('Finding you…');
+    },
+    lmedit() { const l = lm(S.p.id); show('lmedit', { id: l.id, pos: l.pos, f: { name: l.name, icon: l.icon, note: l.note, photo: l.photo }, from: ['lm', { id: l.id }] }); },
+    lmmove() { show('lmmove', { id: S.p.id, from: ['lm', { id: S.p.id }] }); },
+    lmhere() { if (!S.fix || (!practice() && Date.now() - S.fixAt > 10000)) { gpsOn(); toast(practice() ? 'Press Play to start the pretend rider' : 'Finding you… try again in a moment'); return; } S.p.pos = S.spot = [S.fix.lng, S.fix.lat]; mks[0].setLngLat(S.spot); M.reveal(S.spot); spotInfo(); },
+    lmmoved() { const p = S.p; commit({ landmarks: S.map.landmarks.map(l => l.id === p.id ? { ...l, pos: p.pos.map(v => +v.toFixed(7)) } : l) }, lm(p.id).name + ' moved'); show('lm', { id: p.id }); },
+    lmicon(b) { S.p.f.icon = b.dataset.k; render(); },
+    lmphoto: () => $('#photo').click(), lmnophoto() { S.p.f.photo = null; S.p.f.fresh = null; render(); },
+    async lmsave() {
+      const p = S.p, f = p.f; if (p.busy) return; p.busy = true;
+      const name = f.name.trim() || (M.ICONS[f.icon] || M.ICONS.place)[0], extra = f.fresh ? { photos: [f.fresh] } : {}, v = { name, icon: f.icon, note: f.note.trim(), photo: f.photo }, id = p.id || N.uid('lm');
+      const next = p.id ? { landmarks: S.map.landmarks.map(l => l.id === id ? { ...l, ...v } : l) } : { landmarks: S.map.landmarks.concat({ id, pos: p.pos.map(x => +x.toFixed(7)), created: Date.now(), ...v }) };
+      if (p.fromPin) next.pin = null;
+      const ok = commit(next, name + ' saved', { extra, all: p.fromPin }); show('lm', { id }); if (!p.id) seen({ id }); await ok;
+    },
+    async lmdel() { const l = lm(S.p.id); if (await ask(`Delete ${l.name}?`, 'You can undo until you close the app.', [['Delete landmark', 'danger'], ['Cancel']]) !== 0) return; show('home'); commit({ landmarks: S.map.landmarks.filter(x => x.id !== l.id) }, l.name + ' deleted'); render(); },
+    zoom() { const d = $('#ask'); d.innerHTML = '<img class="big" alt="Landmark photo"><div class="acts"><button class="btn wide go">Close</button></div>'; d.querySelector('img').src = pics[lm(S.p.id).photo] || ''; d.oncancel = null; d.onclick = () => d.close(); d.showModal(); },
     export: exportFile, import: () => $('#file').click(),
     practice: () => openSpace(practice() ? 'home' : 'practice'),
     async reset() { if (await ask('Reset the practice map?', 'Your changes to the made-up trails are lost. Your real map is not touched.', [['Reset', 'danger'], ['Cancel']]) !== 0) return; await chain; await fillPractice(); S.undo = []; S.redo = []; recompute(); show('home'); M.fit(S.map.trails.map(t => t.line)); },
@@ -625,8 +780,8 @@
   });
   document.addEventListener('input', e => {
     const t = e.target;
-    if (t.id === 'q') { S.q = t.value; if (S.detent < 2) S.detent = 2; render(); }
-    if (t.id === 's-name') S.rec.form.name = t.value;
+    if (t.id === 'q') { S.q = t.value; $('#toast').className = ''; if (S.detent < 2) S.detent = 2; render(); }
+    if (t.id === 's-name') S.rec.form.name = t.value; if (t.id === 'l-name') S.p.f.name = t.value; if (t.id === 'l-note') S.p.f.note = t.value;
     if (t.dataset.trim) { const p = S.p, k = t.dataset.trim, o = k === 'a' ? 'b' : 'a'; p[k] = Math.min(+t.value, p.L - p[o] - 6); if (p[k] < +t.value) t.value = p[k]; V.trim.draw(); }
     if (t.dataset.sim === 'mph') { S.sim.mph = +t.value; $('#sim-mph').textContent = t.value + ' mph'; }
   });
@@ -637,13 +792,16 @@
     if (k === 'ride') { S.sim.ride = +t.value; S.sim.rider = null; S.sim.mph = TM.practice.RIDES[S.sim.ride].limit; top(); }
     if (k === 'quality') S.sim.quality = t.value; if (k === 'rate') S.sim.rate = +t.value;
     if (t.id === 'file') { const f = t.files[0]; t.value = ''; if (f) importFile(f); }
+    if (t.id === 'photo') { const f = t.files[0]; t.value = ''; if (f) takePhoto(f); }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input[type=text]')) e.target.blur(); });
 
   function mapTap(e) {
-    if (S.rec || ink) return;
+    if (S.held) { S.held = false; return; } if (S.rec || ink) return;
     if (S.view === 'place') { if (!S.p.id) { S.p.pos = [e.lngLat.lng, e.lngLat.lat]; mks[0].setLngLat(S.p.pos); V.place.near(); render(); } return; }
-    if (S.view === 'trim') return;
+    if (S.view === 'lmmove') { S.p.pos = S.spot = [e.lngLat.lng, e.lngLat.lat]; mks[0].setLngLat(S.spot); spotInfo(); return; }
+    if (['trim', 'lmedit'].includes(S.view)) return;
+    if (e.originalEvent && e.originalEvent.target.closest && e.originalEvent.target.closest('.pin') && S.view !== 'joinj') { show('pin'); return; }
     const j = M.hit(e.point, ['joints'], 20);
     if (S.view === 'joinj') {
       if (!j || j === S.p.id) { toast('Tap a different junction'); return; }
@@ -656,9 +814,13 @@
       commit({ junctions: S.map.junctions.filter(x => x.id !== b.id).map(x => x.id === a.id ? { ...x, pos, members: mem } : x) }, 'Junctions joined'); show('joint', { id: a.id }); return;
     }
     const s = M.hit(e.point, ['maybe'], 18); if (s) { show('review', { at: s, skip: [] }); return; }
+    const k = M.hit(e.point, ['lm'], 15), near = M.hit(e.point, ['joints'], 14);
+    if (k) { A.open({ dataset: { id: k } }); return; }
+    if (near) { show('joint', { id: near }); return; }
+    const t = M.hit(e.point, ['trail', 'trail-closed', 'trail-edge'], 22); if (t) { A.open({ dataset: { id: t } }); return; }
+    const wide = M.hit(e.point, ['lm'], 24); if (wide) { A.open({ dataset: { id: wide } }); return; }
     if (j) { show('joint', { id: j }); return; }
-    const t = M.hit(e.point, ['trail', 'trail-closed', 'trail-edge'], 22); if (t) { show('trail', { id: t }); return; }
-    if (S.view === 'trail' || S.view === 'joint') show('home');
+    if (['trail', 'joint', 'pin', 'lm'].includes(S.view)) show('home');
   }
 
   /* ---------- updates ---------- */
@@ -693,7 +855,7 @@
     await M.init('map'); theme(); recompute(); buttons(); render();
     if (S.map.trails.length) M.fit(S.map.trails.map(t => t.line), 18, true);
     M.gl.on('click', mapTap); M.gl.on('dragstart', () => { if (S.follow) { S.follow = false; buttons(); } });
-    M.gl.on('zoomstart', e => { if (e.originalEvent) S.fz = null; }); M.gl.on('rotate', buttons); inkEvents();
+    M.gl.on('zoomstart', e => { if (e.originalEvent) S.fz = null; }); M.gl.on('rotate', buttons); inkEvents(); holdEvents();
     st.tidy(S.map).catch(e => console.error(e));
     const busy = await recover();
     if (!busy && st.settings.gps && !practice()) { if (!S.map.trails.length) { S.follow = true; S.firstFollow = true; } gpsOn(); buttons(); }

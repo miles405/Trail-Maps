@@ -87,6 +87,7 @@
       map.junctions = c.joinTo ? map.junctions.map(j => j.id === c.joinTo ? { ...j, members: c.members } : j) : map.junctions.concat({ id: 'practice_j' + guard, pos: c.pos, members: c.members });
       s = TM.net.suggest(map, radius);
     }
+    [['Cabin', 'home', [150, -20], 'Made-up starting point'], ['Creek Bridge', 'bridge', [306, -20], ''], ['Lookout', 'view', [-326, 92], 'Best at sunset']].forEach((l, i) => map.landmarks.push({ id: 'practice_lm' + i, name: l[0], icon: l[1], pos: F.from(l[2]), note: l[3], photo: null, created: Date.now() }));
     return { map, passes };
   }
 
