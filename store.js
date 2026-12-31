@@ -5,7 +5,7 @@
   const TM = (self.TM = self.TM || {});
   const PRE = 'trail-maps-nav';
   let db = null, space = null;
-  const EMPTY = () => ({ v: 1, trails: [], junctions: [], rejected: [], landmarks: [], pin: null, favs: [], recents: [] });
+  const EMPTY = () => ({ v: 1, trails: [], junctions: [], rejected: [], landmarks: [], lots: [], pin: null, favs: [], recents: [] });
 
   function open(name) {
     return new Promise((ok, no) => {
@@ -71,7 +71,7 @@
     async fixes(sid) { return req(db.transaction('fixes').objectStore('fixes').index('sid').getAll(sid)); },
     dropSession(sid) { return tx(['sessions', 'fixes'], t => wipe(t, sid)); },
 
-    settings: Object.assign({ theme: 'auto', radius: 30, satellite: false, gps: false, space: 'home', welcomed: false }, readLS()),
+    settings: Object.assign({ theme: 'auto', radius: 30, satellite: false, gps: false, lots: true, space: 'home', welcomed: false }, readLS()),
     set(k, v) { this.settings[k] = v; try { localStorage.setItem(PRE + ':settings', JSON.stringify(this.settings)); } catch (e) { /* private mode */ } },
 
     async backup() {
@@ -98,10 +98,15 @@
       const passes = (b.passes || []).filter(p => p && typeof p.id === 'string' && Array.isArray(p.points));
       const word = x => typeof x === 'string' && /^\w+$/.test(x);
       const photos = (Array.isArray(b.photos) ? b.photos : []).filter(p => p && word(p.id) && typeof p.data === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.data)), pics = new Set(photos.map(p => p.id));
+      const adr = a => a && ids.has(a.trail) && num(a.num) ? { trail: a.trail, num: Math.round(a.num) } : null;
       for (const l of b.map.landmarks || []) {
         if (!l || !word(l.id) || ids.has(l.id) || !pt(l.pos)) throw new Error('This backup file is damaged, so nothing was changed.');
         ids.add(l.id);
-        map.landmarks.push({ id: l.id, pos: [l.pos[0], l.pos[1]], name: String(l.name || 'Landmark').slice(0, 60), icon: word(l.icon) ? l.icon : 'place', note: String(l.note || '').slice(0, 1000), photo: pics.has(l.photo) ? l.photo : null, created: num(l.created) ? l.created : Date.now() });
+        map.landmarks.push({ id: l.id, pos: [l.pos[0], l.pos[1]], name: String(l.name || 'Landmark').slice(0, 60), icon: word(l.icon) ? l.icon : 'place', note: String(l.note || '').slice(0, 1000), addr: adr(l.addr), photo: pics.has(l.photo) ? l.photo : null, created: num(l.created) ? l.created : Date.now() });
+      }
+      for (const l of b.map.lots || []) {
+        if (!l || !word(l.id) || ids.has(l.id) || !adr(l) || !pt(l.pos) || !pt(l.front) || !Array.isArray(l.rect) || l.rect.length !== 4 || !l.rect.every(pt)) throw new Error('This backup file is damaged, so nothing was changed.');
+        ids.add(l.id); map.lots.push({ id: l.id, ...adr(l), name: String(l.name || '').slice(0, 60), rect: l.rect, front: l.front, pos: l.pos, w: num(l.w) ? l.w : 80, d: num(l.d) ? l.d : 100 });
       }
       if (b.map.pin && pt(b.map.pin.pos)) map.pin = { pos: b.map.pin.pos, at: num(b.map.pin.at) ? b.map.pin.at : Date.now() };
       map.favs = (Array.isArray(b.map.favs) ? b.map.favs : []).filter(i => ids.has(i));

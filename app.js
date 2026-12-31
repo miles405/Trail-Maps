@@ -8,7 +8,7 @@
     x: 'M6 6l12 12M18 6L6 18', gear: 'M4 7h9M17 7h3M4 12h3M11 12h9M4 17h7M15 17h5M15 5v4M9 10v4M13 15v4', search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM16.5 16.5L21 21',
     next: 'M9 5l7 7-7 7', warn: 'M12 4L2.5 20h19zM12 10v5M12 17.6v.2', layers: 'M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5', me: 'M20.5 3.5L3 11l7.5 2.5L13 21z',
     ride: 'M4 18c5 0 3-6 8-6s3-6 8-6M4 18v.01M20 6v.01', cut: 'M6 4v16M18 4v16M6 12h12', draw: 'M4 20l1-5L16 4l4 4L9 19z', del: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', undo: 'M8 5L4 9l4 4M4 9h10a5 5 0 010 10h-4', redo: 'M16 5l4 4-4 4M20 9H10a5 5 0 000 10h4',
-    joint: 'M12 9a3 3 0 100 6 3 3 0 000-6zM12 3v6M12 15v6M3 12h6M15 12h6', move: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3', join: 'M5 5l7 7M19 5l-7 7M12 12v8M9 17l3 3 3-3', out: 'M12 15V3M8 7l4-4 4 4M5 13v7h14v-7', in: 'M12 3v12M8 11l4 4 4-4M5 13v7h14v-7', star: 'M12 4l2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.6-.8z', pin: 'M12 20c-1-5-5-6.5-5-10.5a5 5 0 0110 0c0 4-4 5.500-5 10.500zM12 9.500v.1', phone: 'M7 3h10v18H7zM11 18h2'
+    joint: 'M12 9a3 3 0 100 6 3 3 0 000-6zM12 3v6M12 15v6M3 12h6M15 12h6', move: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3', join: 'M5 5l7 7M19 5l-7 7M12 12v8M9 17l3 3 3-3', out: 'M12 15V3M8 7l4-4 4 4M5 13v7h14v-7', in: 'M12 3v12M8 11l4 4 4-4M5 13v7h14v-7', star: 'M12 4l2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.6-.8z', pin: 'M12 20c-1-5-5-6.5-5-10.5a5 5 0 0110 0c0 4-4 5.500-5 10.500zM12 9.500v.1', route: 'M5 20v-8a4 4 0 014-4h10M14 3l5 5-5 5', plus: 'M12 5v14M5 12h14', list: 'M9 6h11M9 12h11M9 18h11M4.5 6v.1M4.5 12v.1M4.5 18v.1', lot: 'M4 11l8-6 8 6M6.500 10v9h11v-9', phone: 'M7 3h10v18H7zM11 18h2'
   };
   const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[n]}"/></svg>`;
   const S = { map: null, lay: null, sugg: [], isl: [], undo: [], redo: [], view: 'home', p: {}, rec: null, fix: null, follow: false, gpsMsg: '', q: '', sim: null, detent: 1, saveErr: false, update: null };
@@ -37,7 +37,7 @@
     if (!(o.key && o.key === lastKey && Date.now() - lastAt < 4000)) S.undo.push({ map: S.map, label, all: o.all });
     lastKey = o.key || null; lastAt = Date.now();
     if (S.undo.length > 50) S.undo.shift();
-    S.redo = []; S.map = { ...S.map, ...next }; recompute();
+    S.redo = []; S.map = TM.lots.assign({ ...S.map, ...next }); recompute();
     if (label) toast(label, 'Undo', undo);
     return persist(o.extra);
   }
@@ -48,7 +48,7 @@
     // Pins, favorites and recents aren't edits, so undo leaves them as they are now
     S.map = u.all ? u.map : { ...u.map, pin: S.map.pin, favs: S.map.favs, recents: S.map.recents }; lastKey = null; recompute(); persist();
     toast(word + (u.label ? ': ' + u.label : ''), ...back);
-    if ((S.p.id && !trail(S.p.id) && !joint(S.p.id) && !lm(S.p.id)) || (S.view === 'pin' && !S.map.pin) || !['home', 'trail', 'joint', 'settings', 'lm', 'pin'].includes(S.view)) show('home'); else render();
+    if ((S.p.id && !trail(S.p.id) && !joint(S.p.id) && !lm(S.p.id) && !lot(S.p.id)) || (S.view === 'pin' && !S.map.pin) || !['home', 'trail', 'joint', 'settings', 'lm', 'pin', 'lot'].includes(S.view)) show('home'); else render();
   }
   const undo = () => swap(S.undo, S.redo, 'Undone', ['Redo', redo]);
   const redo = () => swap(S.redo, S.undo, 'Redone', ['Undo', undo]);
@@ -115,6 +115,7 @@
   function onFix(p) {
     const old = S.fix; S.fix = p; S.fixAt = Date.now();
     M.me(p, (p.spd || 0) > 0.8); spotInfo();
+    if (S.view === 'route' && S.plan.from.kind === 'me' && (!S.plan.res || S.plan.res.wait || G.distLL(S.plan.base, [p.lng, p.lat]) > 12)) { const first = !S.plan.res || S.plan.res.wait; solve(); render(); drawRoute(first); }
     if (S.wantHere && !practice()) { if (S.view !== 'home' || Date.now() - S.wantHere > 30000) S.wantHere = 0; else if (p.acc <= 12 || (p.acc <= 30 && Date.now() - S.wantHere > 6000)) here(p); }
     if (S.follow) {
       if (!old || S.firstFollow) { S.firstFollow = false; S.fz = Math.max(M.gl.getZoom(), 17.5); M.go([p.lng, p.lat], S.fz); }
@@ -323,22 +324,27 @@
   const lmIcon = k => { const c = M.ICONS[k] || M.ICONS.place; return `<i class="lmi" style="background:${c[1]}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${c[2]}"/></svg></i>`; };
   const starred = id => S.map.favs.includes(id);
   function row(x) {
-    if (x.pos && !x.id) { const n = nearest(x.pos); return `<button class="item" data-act="repin" data-at="${x.at}"><i class="lmi" style="background:#d92f25">${ic('pin')}</i><span><b>Dropped pin</b><small>${n ? (n.d < 5 ? 'On ' : 'Near ') + esc(n.name) : 'No trail nearby'}</small></span>${ic('next')}</button>`; }
+    if (x.pos && !x.id) { const n = nearest(x.pos); return `<button class="item" data-act="repin" data-at="${x.at}"><i class="lmi" style="background:#d92f25">${ic('pin')}</i><span><b>Dropped pin</b><small>${n ? (n.d <= TM.route.ON ? 'On ' : 'Near ') + esc(n.name) : 'No trail nearby'}</small></span>${ic('next')}</button>`; }
+    const o = lot(x.id); if (o) return `<button class="item" data-act="open" data-id="${o.id}">${lotIcon}<span><b>${esc(lotName(o))}</b><small>${o.name ? esc(addr(o)) : 'Lot'}</small></span>${ic('next')}</button>`;
     const t = trail(x.id), l = t ? null : lm(x.id); if (!t && !l) return '';
     if (t) return `<button class="item" data-act="open" data-id="${t.id}"><i class="sign">${t.limit}</i><span><b>${esc(t.name)}</b><small>${D(len(t))}${t.dir !== 'both' ? ', one-way' : ''}${t.open ? '' : ', closed'}</small></span>${ic('next')}</button>`;
-    const n = nearest(l.pos); return `<button class="item" data-act="open" data-id="${l.id}">${lmIcon(l.icon)}<span><b>${esc(l.name)}</b><small>${n ? (n.d < 5 ? 'On ' : 'Near ') + esc(n.name) : 'Landmark'}</small></span>${ic('next')}</button>`;
+    return `<button class="item" data-act="open" data-id="${l.id}">${lmIcon(l.icon)}<span><b>${esc(l.name)}</b><small>${esc(addr(l.addr)) || 'Landmark'}</small></span>${ic('next')}</button>`;
   }
   const list = rows => `<div class="list">${rows.join('')}</div>`;
   V.home = {
+    enter() { S.plan = null; },
     html() {
       const q = S.q.trim().toLowerCase(), by = (a, b) => a.name.localeCompare(b.name), T = S.map.trails.slice().sort(by), L = S.map.landmarks.slice().sort(by);
       let h = `<div class="search"><label>${ic('search')}<input id="q" type="text" placeholder="Search trails and landmarks" value="${esc(S.q)}" autocomplete="off" autocorrect="off" enterkeyhint="search" aria-label="Search trails and landmarks"></label>${q ? `<button class="x" data-act="noq" aria-label="Clear search">${ic('x')}</button>` : `<button class="x" data-act="settings" aria-label="Settings and backup">${ic('gear')}</button>`}</div>`;
       if (q) {
         const rank = n => { n = n.toLowerCase(); return n.startsWith(q) ? 0 : n.includes(' ' + q) ? 1 : 2; };
-        const hit = T.concat(L).filter(x => x.name.toLowerCase().includes(q) || (x.note || '').toLowerCase().includes(q)).sort((a, b) => rank(a.name) - rank(b.name) || by(a, b));
+        const hit = T.concat(L).filter(x => (x.name + ' ' + (x.addr ? addr(x.addr) : '')).toLowerCase().includes(q) || (x.note || '').toLowerCase().includes(q)).sort((a, b) => rank(a.name) - rank(b.name) || by(a, b))
+          .concat(S.map.lots.filter(l => (l.name + ' ' + addr(l)).toLowerCase().includes(q)).sort((a, b) => a.num - b.num)).slice(0, 60);
         return h + (hit.length ? list(hit.map(x => row({ id: x.id }))) : `<p class="soft">Nothing called "${esc(S.q)}".</p>`);
       }
       h += `<button class="btn rec wide" data-act="rec">${ic('ride')} Record a trail</button><button class="btn wide" data-act="here">${ic('star')} Add landmark where I am</button>`;
+      if (S.map.pin) h += `<div class="list row"><button class="item" data-act="pinopen"><i class="lmi" style="background:#d92f25">${ic('pin')}</i><span><b>Dropped pin</b></span></button><button class="btn danger" data-act="pindel">Remove</button></div>`;
+      if (T.length && !S.map.lots.length) h += `<button class="btn wide" data-act="mklots">${ic('lot')} Make pretend lots</button>`;
       if (isIOS && !standalone() && !practice()) h += `<p class="warn">${ic('phone')}<span><b>Add this to your Home Screen before you map anything.</b> Tap Share, then Add to Home Screen, and open it from the new icon. Trails saved in Safari don't carry over.</span></p>`;
       let w = '';
       if (S.sugg.length) w += `<button class="item" data-act="review">${ic('warn')}<span><b>${S.sugg.length} ${S.sugg.length === 1 ? 'junction' : 'junctions'} to check</b><small>Do these trails connect?</small></span>${ic('next')}</button>`;
@@ -379,14 +385,15 @@
   };
 
   V.trail = {
-    enter() { const l = S.lay.full[S.p.id]; M.pick([l]); M.fit([l]); },
+    enter() { const l = S.lay.full[S.p.id]; M.pick([l]); if (S.p.at) mks = [M.marker(S.p.at, 'spot', '')]; else M.fit([l]); },
     after() { M.pick([S.lay.full[S.p.id]]); },
-    leave() { M.pick(null); },
+    leave() { M.pick(null); clearMks(); },
     html() {
       const t = trail(S.p.id), js = S.map.junctions.filter(j => j.members.some(m => m.trail === t.id)), sg = S.sugg.filter(s => s.members.some(m => m.trail === t.id));
       let h = head(t.name).replace('<button', star(t.id) + '<button') + `<p class="soft">${D(len(t))}, ${t.rides || 1} ${(t.rides || 1) === 1 ? 'ride' : 'rides'}, ${js.length} ${js.length === 1 ? 'junction' : 'junctions'}</p>`;
       if (S.isl.includes(t.id)) h += `<p class="warn">${ic('warn')}<span><b>Not connected to your other trails.</b> ${sg.length ? 'Check its junctions below.' : 'Ride to where it meets another trail, or tap Add junction where they should join.'}</span></p>`;
       if (sg.length) h += `<button class="btn wide" data-act="review" data-id="${t.id}">Check ${sg.length} ${sg.length === 1 ? 'junction' : 'junctions'}</button>`;
+      h += goBtns('trail', t.id) + (S.p.at ? `<p class="soft small">Goes to the spot you tapped, ${esc(tag({ kind: 'spot', pos: S.p.at }))}.</p>` : '');
       h += `<div class="grid3"><button class="tile" data-act="again">${ic('ride')}Ride again</button><button class="tile" data-act="trim">${ic('cut')}Trim</button><button class="tile" data-act="redraw">${ic('draw')}Redraw</button></div>
       ${stepper(t.limit)}
       ${seg('dir', t.dir === 'both' ? 'both' : 'one', [['both', 'Two-way'], ['one', 'One-way']])}
@@ -494,9 +501,10 @@
       <div class="field"><span>Backup</span><div class="grid2"><button class="btn" data-act="export">${ic('out')} Export</button><button class="btn" data-act="import">${ic('in')} Import</button></div><p class="soft small">Your map lives only on this phone. If you delete the app, it's gone. Export a backup after you map trails and keep it somewhere private, like iCloud Drive. The file contains your trail locations.</p></div>
       <div class="field"><span>Look for junctions within</span>${seg('radius', s.radius, [[15, '15 ft'], [20, '20 ft'], [30, '30 ft'], [45, '45 ft']])}<p class="soft small">Go lower if it asks about trails that don't connect. Go higher if it misses real junctions.</p></div>
       ${n ? `<button class="btn wide" data-act="reask">Ask again about ${n} ${n === 1 ? 'spot' : 'spots'} I said no to</button>` : ''}
+      <div class="field"><span>Pretend lots</span>${S.map.lots.length ? seg('lots', s.lots, [['true', 'Show'], ['false', 'Hide']]) : ''}<button class="btn wide" data-act="mklots" ${S.map.trails.length ? '' : 'disabled'}>${S.map.lots.length ? 'Shuffle for a new set' : 'Make lots along my trails'}</button><p class="soft small">Made-up lots with made-up addresses, just for fun. They aren't property lines.</p></div>
       <div class="field"><span>Appearance</span>${seg('theme', s.theme, [['auto', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']])}</div>
       <div class="field"><span>Practice map</span><p class="soft small">Made-up trails and a pretend rider, so you can try things indoors. It's kept separate from your real map.</p>${practice() ? `<button class="btn go wide" data-act="practice">Go back to my real map</button><button class="btn wide" data-act="reset">Reset the practice map</button>` : `<button class="btn wide" data-act="practice">Open the practice map</button>`}</div>
-      <div class="field"><span>App version ${TM.VERSION}</span><button class="btn wide" data-act="check">Check for updates</button><p class="soft small">Trails, landmarks and pins. Directions and navigation come in later versions.</p></div>`;
+      <div class="field"><span>App version ${TM.VERSION}</span><button class="btn wide" data-act="check">Check for updates</button><p class="soft small">Trails, landmarks, lots and routes. Turn-by-turn navigation comes in the next version.</p></div>`;
     }
   };
 
@@ -526,28 +534,29 @@
   function dropPin(pos) {
     pos = pos.map(v => +v.toFixed(7)); const at = Date.now();
     if (pinMk) { pinMk.remove(); pinMk = null; }
-    S.map = { ...S.map, pin: { pos, at } }; seen({ pos, at }); pinMk.getElement().firstChild.classList.add('fall'); show('pin');
+    S.map = { ...S.map, pin: { pos, at } }; seen({ pos, at }); pinMk.getElement().firstChild.classList.add('fall'); show('pin'); toast('Pin dropped', 'Remove', A.pindrop);
   }
   function spotInfo() {
     const d = document.getElementById('w-d'), n = document.getElementById('w-n'); if (!d || !S.spot) return;
-    const t = nearest(S.spot), f = S.fix;
+    const t = nearest(S.spot), f = S.fix, w = document.getElementById('w-a'), own = S.view === 'lm' ? lm(S.p.id).addr : S.view === 'lot' ? null : TM.lots.address(S.map, S.spot);
+    w.textContent = own ? addr(own) : ''; w.hidden = !own;
     d.textContent = f ? D(G.distLL([f.lng, f.lat], S.spot)) + ' from you' : practice() ? 'Press Play to see how far you are' : watch !== null ? 'Finding you…' : 'Tap the arrow button to see how far you are';
-    n.textContent = !t ? 'No trails mapped yet' : t.d < 5 ? 'On ' + t.name : `Closest trail: ${t.name}, ${D(t.d)} away`;
+    n.textContent = !t ? 'No trails mapped yet' : t.d <= TM.route.ON ? 'On ' + t.name : `Closest trail: ${t.name}, ${D(t.d)} away`;
   }
-  const spotLines = '<p><b id="w-d"></b><br><span class="soft" id="w-n"></span></p>';
+  const spotLines = '<p class="addr" id="w-a"></p><p><b id="w-d"></b><br><span class="soft" id="w-n"></span></p>';
   const star = id => `<button class="x ${starred(id) ? 'on' : ''}" data-act="fav" data-id="${id}" aria-pressed="${starred(id)}" aria-label="Favorite">${ic('star')}</button>`;
 
   V.pin = {
     enter() { S.spot = S.map.pin.pos; spotInfo(); pinMk.setDraggable(true); M.reveal(S.spot); }, leave() { S.spot = null; if (pinMk) pinMk.setDraggable(false); },
     after: spotInfo,
-    html: () => head('Dropped pin') + spotLines + `<button class="btn go wide" data-act="pinsave">${ic('star')} Save as landmark</button><button class="btn danger wide" data-act="pindel">Remove pin</button><p class="soft small">Drag the pin to adjust it.</p>`
+    html: () => head('Dropped pin') + spotLines + goBtns('pin') + `<div class="grid2"><button class="btn" data-act="pinsave">Save as landmark</button><button class="btn danger" data-act="pindel">Remove pin</button></div><p class="soft small">Drag the pin to adjust it.</p>`
   };
   V.lm = {
     enter() { S.spot = lm(S.p.id).pos; spotInfo(); mks = [M.marker(S.spot, 'spot', '')]; M.reveal(S.spot); }, leave() { S.spot = null; clearMks(); },
     after() { spotInfo(); picture(lm(S.p.id).photo); },
     html() {
       const l = lm(S.p.id);
-      return `<div class="head">${lmIcon(l.icon)}<h2>${esc(l.name)}</h2>${star(l.id)}<button class="x" data-act="home" aria-label="Close">${ic('x')}</button></div>` + spotLines + (l.note ? `<p class="note">${esc(l.note)}</p>` : '') + (l.photo ? '<button class="photo" data-act="zoom" aria-label="See photo larger"><img id="l-pic" alt=""></button>' : '') +
+      return `<div class="head">${lmIcon(l.icon)}<h2>${esc(l.name)}</h2>${star(l.id)}<button class="x" data-act="home" aria-label="Close">${ic('x')}</button></div>` + spotLines + goBtns('lm', l.id) + (l.note ? `<p class="note">${esc(l.note)}</p>` : '') + (l.photo ? '<button class="photo" data-act="zoom" aria-label="See photo larger"><img id="l-pic" alt=""></button>' : '') +
         `<div class="grid3"><button class="tile" data-act="lmedit">${ic('draw')}Edit</button><button class="tile" data-act="lmmove">${ic('move')}Move</button><button class="tile danger" data-act="lmdel">${ic('del')}Delete</button></div>`;
     }
   };
@@ -596,9 +605,9 @@
     const pos = e => { const r = c.getBoundingClientRect(), l = M.gl.unproject([e.clientX - r.left, e.clientY - r.top]); return [l.lng, l.lat]; };
     c.addEventListener('pointerdown', e => {
       down.add(e.pointerId); S.held = false; stop();
-      if (down.size > 1 || e.button > 0 || e.timeStamp - lastUp < 350 || S.rec || ink || !['home', 'pin', 'trail', 'joint', 'lm'].includes(S.view) || e.target.closest('.pin,.mk')) return;
+      if (down.size > 1 || e.button > 0 || e.timeStamp - lastUp < 350 || S.rec || ink || !['home', 'pin', 'trail', 'joint', 'lm', 'lot', 'route'].includes(S.view) || e.target.closest('.pin,.mk')) return;
       x0 = e.clientX; y0 = e.clientY; id = e.pointerId; const at = pos(e);
-      timer = setTimeout(() => { timer = null; if (M.gl.isZooming() || M.gl.isRotating()) return; held = true; slid = false; S.held = true; M.gl.dragPan.disable(); S.follow = false; buttons(); dropPin(at); }, 550);
+      timer = setTimeout(() => { timer = null; if (M.gl.isZooming() || M.gl.isRotating()) return; held = true; slid = false; S.held = true; M.gl.dragPan.disable(); S.follow = false; buttons(); dropPin(at); }, 700);
     });
     addEventListener('pointermove', e => {
       if (e.pointerId !== id) return; const far = Math.hypot(e.clientX - x0, e.clientY - y0);
@@ -606,14 +615,105 @@
       if (held && (slid || far > 14) && S.map.pin && pinMk) { slid = true; const q = pos(e); pinMk.setLngLat(q); S.spot = q; spotInfo(); }
     });
     const up = e => {
-      down.delete(e.pointerId); lastUp = e.timeStamp; if (e.pointerId !== id) return; stop(); id = null;
+      if (down.delete(e.pointerId)) lastUp = e.timeStamp; if (e.pointerId !== id) return; stop(); id = null;
       if (held) { held = false; M.gl.dragPan.enable(); if (slid && S.map.pin && pinMk) { const l = pinMk.getLngLat(); movePin([+l.lng.toFixed(7), +l.lat.toFixed(7)]); } }
     };
     addEventListener('pointerup', up); addEventListener('pointercancel', up);
     for (const n of ['zoomstart', 'rotatestart', 'dragstart']) M.gl.on(n, e => { if (e.originalEvent) stop(); });
   }
 
-  /* ---------- finger drawing ---------- */  let ink = null, fingers = new Set();
+  /* ---------- addresses and lots ---------- */
+  const lot = id => S.map.lots.find(l => l.id === id);
+  const addr = a => { const t = a && trail(a.trail); return t ? a.num + ' ' + t.name : ''; };
+  const lotName = l => l.name || addr(l);
+  const lotIcon = `<i class="lmi" style="background:#6b7f4e">${ic('lot')}</i>`;
+  V.lot = {
+    enter() { const l = lot(S.p.id); S.spot = l.pos; spotInfo(); mks = [M.marker(l.pos, 'spot', '')]; M.reveal(l.pos); }, leave() { S.spot = null; clearMks(); }, after: spotInfo,
+    html() {
+      const l = lot(S.p.id);
+      return `<div class="head">${lotIcon}<h2>${esc(lotName(l))}</h2>${star(l.id)}<button class="x" data-act="home" aria-label="Close">${ic('x')}</button></div>` + (l.name ? `<p class="addr">${esc(addr(l))}</p>` : '') + spotLines + goBtns('lot', l.id) +
+        `<label class="field"><span>Name (optional)</span><input type="text" id="lot-name" maxlength="60" value="${esc(l.name)}" placeholder="${esc(addr(l))}" autocapitalize="words" autocomplete="off" enterkeyhint="done"></label><button class="btn danger wide" data-act="lotdel">Delete lot</button><p class="soft small">Pretend lot, ${l.w} by ${l.d} ft. Not a real property line.</p>`;
+    }
+  };
+
+  /* ---------- directions ---------- */
+  const goBtns = (kind, id) => `<button class="btn go wide" data-act="dir" data-kind="${kind}" data-id="${id || ''}">${ic('route')} Directions</button><div class="grid2"><button class="btn" data-act="from" data-kind="${kind}" data-id="${id || ''}">Start from here</button><button class="btn" data-act="addstop" data-kind="${kind}" data-id="${id || ''}">Add stop</button></div>`;
+  const newPlan = () => ({ from: { kind: 'me' }, stops: [], to: null, avoid: S.plan ? S.plan.avoid : new Set(), sel: 0 });
+  function point(b) { // the place a button is about
+    const { kind, id } = b.dataset; return kind === 'pin' ? { kind, pos: S.map.pin.pos } : kind === 'trail' && S.view === 'trail' && S.p.at ? { kind: 'spot', pos: S.p.at } : { kind, id };
+  }
+  function resolve(x, start) {
+    if (x.kind === 'me') return S.fix ? { pos: [S.fix.lng, S.fix.lat], name: 'My location' } : null;
+    if (x.kind === 'lm') { const l = lm(x.id); return l && { pos: l.pos, name: l.name }; }
+    if (x.kind === 'lot') { const l = lot(x.id); return l && { pos: l.front, name: lotName(l) }; }
+    if (x.kind === 'trail') { const t = trail(x.id); if (!t) return null; const l = S.lay.full[t.id]; return start ? { pos: l[l.length >> 1], name: t.name } : { trail: t.id, name: t.name }; }
+    const a = TM.lots.address(S.map, x.pos); return { pos: x.pos, name: (x.kind === 'pin' ? 'Dropped pin' + (a ? ', ' : '') : '') + (a ? addr(a) : x.kind === 'pin' ? '' : 'Spot on the map') };
+  }
+  const tag = x => (resolve(x) || { name: x.kind === 'me' ? 'My location' : 'Deleted place' }).name;
+  function solve() {
+    const p = S.plan; p.res = null; if (!p.to) return;
+    const list = [p.from].concat(p.stops, p.to).map((x, i) => resolve(x, i === 0));
+    if (!list[0] && p.from.kind === 'me') { p.res = { wait: true }; gpsOn(); return; }
+    const gone = list.findIndex(x => !x); if (gone >= 0) { p.names = null; p.res = { why: 'One of these places was deleted. Remove it or pick another.', at: gone, here: true }; return; }
+    p.base = list[0].pos; p.names = list.map(x => x.name); p.res = TM.route.plan(S.map, S.lay, list, { avoid: p.avoid, close: p.close });
+    if (p.res.routes) { const k = p.sig ? p.res.routes.findIndex(r => r.sig === p.sig) : -1; p.sel = k < 0 ? Math.min(p.sel, p.res.routes.length - 1) : k; }
+  }
+  function drawRoute(fit) {
+    const p = S.plan, r = p && p.res; clearMks(); if (!r || !r.routes) { M.routes(null); return; }
+    const dots = r.ends.filter(e => e.gap > TM.route.ON).map(e => [e.from, e.pos]); M.routes(r.routes, p.sel, dots);
+    r.ends.forEach((e, i) => { if (i === 0 && p.from.kind === 'me') return; mks.push(M.marker(e.from, i === 0 ? 'start' : i === r.ends.length - 1 ? 'end' : 'mid', i === 0 ? 'A' : i === r.ends.length - 1 ? 'B' : String(i))); });
+    if (fit) M.fit(r.routes.map(x => x.line).concat(dots), 18);
+  }
+  const mins = s => s < 60 ? Math.max(1, Math.round(s)) + ' sec' : s < 3600 ? Math.round(s / 60) + ' min' : Math.floor(s / 3600) + ' hr ' + Math.round((s % 3600) / 60) + ' min';
+  const clock = s => new Date(Date.now() + s * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const turnsOf = n => n === 0 ? 'no turns' : n === 1 ? '1 turn' : n + ' turns';
+  V.route = {
+    enter() { solve(); render(); drawRoute(true); }, leave() { clearMks(); M.routes(null); },
+    html() {
+      const p = S.plan, r = p.res, pts = [p.from].concat(p.stops, p.to), last = pts.length - 1;
+      let h = head('Directions', 'endroute') + `<div class="list">${pts.map((x, i) => `<div class="leg"><i class="dot ${i === 0 ? 'a' : i === last ? 'b' : ''}">${i === 0 ? 'A' : i === last ? 'B' : i}</i><button class="item" data-act="repick" data-i="${i}" aria-label="Change ${i === 0 ? 'start' : i === last ? 'destination' : 'stop ' + i}"><span><b>${esc(tag(x))}</b></span></button>${i > 0 && i < last ? `<button class="x" data-act="unstop" data-i="${i}" aria-label="Remove stop">${ic('x')}</button>` : ''}</div>`).join('')}</div>`;
+      if (!r) return h;
+      if (r.wait) h += `<p class="warn">${ic('me')}<span>${practice() ? 'Press Play on the pretend rider to set your location, or tap My location above to start somewhere else.' : esc(S.gpsMsg || 'Finding you…') + ' You can also tap My location above to start somewhere else.'}</span></p>`;
+      else if (r.why) h += `<p class="warn">${ic('warn')}<span>${r.here ? '' : `<b>Can't get to ${esc(p.names[r.at])}.</b> `}${esc(r.why)}</span></p>${r.canClose ? `<button class="btn wide" data-act="close">Get me as close as possible, ${D(r.gap)} away</button>` : ''}`;
+      else {
+        h += r.routes.map((x, i) => `<button class="rt" data-act="sel" data-i="${i}" aria-pressed="${i === p.sel}"><span class="t">${mins(x.time)}</span><span class="d"><b>${x.labels.map((l, k) => k ? l.toLowerCase() : l).join(', ')}</b><br>${D(x.length)}, ${turnsOf(x.turns)}, arrive ${clock(x.time)}</span></button>`).join('');
+        const a = r.ends[0], off = [];
+        if (a.gap > TM.route.ON) off.push(`The route starts on the trail, ${D(a.gap)} from ${p.from.kind === 'me' ? 'you' : esc(p.names[0])}.`);
+        r.ends.slice(1).forEach((e, i) => { if (e.gap > TM.route.ON) off.push(`${esc(p.names[i + 1])} is ${D(e.gap)} off the trail. The dotted line shows the way from there.`); });
+        r.notes.forEach(n => off.push(esc(n))); if (off.length) h += `<p class="soft">${off.join('<br>')}</p>`;
+      }
+      return h + `<div class="grid3"><button class="tile" data-act="stopadd">${ic('plus')}Add stop</button><button class="tile" data-act="avoid">${ic('warn')}${p.avoid.size ? `Avoiding ${p.avoid.size}` : 'Avoid trails'}</button><button class="tile" data-act="steps" ${r.routes ? '' : 'disabled'}>${ic('list')}Steps</button></div>`;
+    }
+  };
+  V.steps = {
+    enter() { drawRoute(false); }, leave() { clearMks(); M.routes(null); },
+    html() {
+      const p = S.plan, r = p.res.routes[p.sel];
+      return head(`${mins(r.time)}, ${D(r.length)}`, 'toroute') + `<div class="list">${r.steps.map((s, i) => { const n = r.steps[i + 1], go = n && n.at - s.at, t = s.type === 'arrive' ? 'Arrive at ' + p.names[p.names.length - 1] : s.type === 'stop' ? 'Stop at ' + p.names[s.stop + 1] : s.text; return `<div class="item">${turnIcon(s.type)}<span><b>${esc(t)}</b>${go > 0.5 ? `<small>Go ${D(go)}</small>` : ''}</span></div>`; }).join('')}</div>`;
+    }
+  };
+  const TURN = { start: 'M12 20V5M6 11l6-6 6 6', straight: 'M12 20V5M6 11l6-6 6 6', left: 'M18 20v-7a4 4 0 00-4-4H5M10 4L5 9l5 5', 'slight-left': 'M15 20v-6L7 6M7 13V6h7', 'sharp-left': 'M16 20V6L7 15M7 8v7h7', uturn: 'M17 20V9a5 5 0 00-10 0v9M3 14l4 4 4-4', stop: 'M12 21s-6-6-6-11a6 6 0 0112 0c0 5-6 11-6 11z', arrive: 'M6 21V4M6 5h12l-3 4 3 4H6' };
+  function turnIcon(t) { const flip = /right$/.test(t); return `<svg class="i turn" viewBox="0 0 24 24" aria-hidden="true"${flip ? ' style="transform:scaleX(-1)"' : ''}><path d="${TURN[flip ? t.replace('right', 'left') : t]}"/></svg>`; }
+  V.avoid = {
+    html: () => head('Avoid trails', 'toroute') + `<div class="list">${S.map.trails.slice().sort((a, b) => a.name.localeCompare(b.name)).map(t => `<label class="check"><input type="checkbox" data-av="${t.id}" ${S.plan.avoid.has(t.id) ? 'checked' : ''}><span>${esc(t.name)}</span></label>`).join('')}</div><button class="btn go wide" data-act="toroute">Done</button>`
+  };
+  V.pick = {
+    html() {
+      const s = S.p.slot, q = (S.p.q || '').trim().toLowerCase(), it = (kind, id, icon, a, b) => `<button class="item" data-act="picked" data-kind="${kind}" data-id="${id}">${icon}<span><b>${esc(a)}</b>${b ? `<small>${esc(b)}</small>` : ''}</span></button>`;
+      const L = S.map.landmarks.map(l => ({ id: l.id, n: l.name, a: addr(l.addr), h: it('lm', l.id, lmIcon(l.icon), l.name, addr(l.addr)) })), T = S.map.trails.map(t => ({ id: t.id, n: t.name, a: '', h: it('trail', t.id, `<i class="sign">${t.limit}</i>`, t.name, t.open ? '' : 'Closed') }));
+      const O = q ? S.map.lots.map(l => ({ id: l.id, n: lotName(l), a: addr(l), h: it('lot', l.id, lotIcon, lotName(l), l.name ? addr(l) : 'Lot') })) : [], fav = x => (starred(x.id) ? 0 : 1);
+      const all = L.concat(T).sort((a, b) => fav(a) - fav(b) || a.n.localeCompare(b.n)).concat(O).filter(x => !q || (x.n + ' ' + x.a).toLowerCase().includes(q)).slice(0, 60);
+      return head(s === 'from' ? 'Start from' : s === 'to' ? 'Where to?' : 'Add a stop', 'unpick') + `<div class="search"><label>${ic('search')}<input id="pq" type="text" placeholder="Search, or tap the map" value="${esc(S.p.q || '')}" autocomplete="off" autocorrect="off" aria-label="Search places"></label></div>` +
+        `<div class="list">${q ? '' : it('me', '', `<i class="lmi" style="background:#1677e8">${ic('me')}</i>`, 'My location') + (S.map.pin ? it('pin', '', `<i class="lmi" style="background:#d92f25">${ic('pin')}</i>`, 'Dropped pin') : '')}${all.map(x => x.h).join('')}</div>`;
+    }
+  };
+  function choose(x) {
+    const p = S.plan, s = S.p.slot; if (s === 'from') p.from = x; else if (s === 'to') p.to = x; else if (typeof s === 'number') p.stops[s] = x; else p.stops.push(x);
+    p.close = false; p.sig = null; p.sel = 0; if (!p.to) show('pick', { slot: 'to' }); else show('route');
+  }
+
+  /* ---------- finger drawing ---------- */
+  let ink = null, fingers = new Set();
   function drawing(on) { ink = on ? [] : null; fingers.clear(); if (on) M.gl.dragPan.disable(); else M.gl.dragPan.enable(); }
   function inkEvents() {
     const c = M.gl.getCanvasContainer(), pt = e => { const r = c.getBoundingClientRect(), l = M.gl.unproject([e.clientX - r.left, e.clientY - r.top]); return [l.lng, l.lat]; };
@@ -660,7 +760,7 @@
   async function openSpace(name) {
     await chain; gpsOff(); S.follow = false; S.fix = null; S.wantHere = 0; S.view = S.view === 'settings' ? 'settings' : 'home'; M.me(null); if (pinMk) { pinMk.remove(); pinMk = null; } clearInterval(simTimer); S.sim = null;
     await st.use(name); st.set('space', name);
-    S.map = await st.loadMap(); S.undo = []; S.redo = []; S.q = '';
+    S.map = TM.lots.assign(await st.loadMap()); S.plan = null; S.undo = []; S.redo = []; S.q = '';
     if (name !== 'home') { if (!S.map.trails.length) await fillPractice(); simStart(); }
     recompute(); theme(); top(); buttons(); await st.tidy(S.map).catch(e => console.error(e)); show('home');
     M.fit(S.map.trails.map(t => t.line), 18, true);
@@ -669,11 +769,11 @@
 
   /* ---------- buttons ---------- */
   const A = {
-    home: () => show('home'), settings: () => show('settings'), undo, redo,
+    home() { if (S.plan && S.plan.to && ['pin', 'lm', 'lot', 'trail'].includes(S.view)) show('route'); else show('home'); }, pinopen: () => show('pin'), settings: () => show('settings'), undo, redo,
     rec: () => record(), stop: stopRec, save: saveRec, more: () => resume(S.rec),
     again: () => record(S.p.id),
     async discard() { if (await ask('Throw away this recording?', "It can't be brought back.", [['Keep it', 'go'], ['Throw it away', 'danger']]) === 1) discard(S.rec); },
-    open(b) { const id = b.dataset.id; seen({ id }); show(trail(id) ? 'trail' : 'lm', { id }); if (S.spot && M.gl.getZoom() < 15.5) M.go(S.spot); },
+    open(b) { const id = b.dataset.id; seen({ id }); show(trail(id) ? 'trail' : lot(id) ? 'lot' : 'lm', { id, at: b.at }); if (S.spot && M.gl.getZoom() < 15.5) M.go(S.spot); },
     review: b => show('review', { first: b.dataset.id || null, skip: [] }),
     yes() { const s = cur(); accept(s); S.p.at = null; render(true); },
     no() { const s = cur(); commit({ rejected: (S.map.rejected || []).concat({ pos: s.pos, trails: uniq(s.members.map(m => m.trail)) }) }, 'Marked as not connected'); S.p.at = null; render(true); },
@@ -703,7 +803,7 @@
     drawgo() { const p = S.p, t = trail(p.id), n = newLine(p.id, p.line), l = n.lost; delete n.lost; commit(n, t.name + ' redrawn' + (l ? '. It left ' + l + (l === 1 ? ' junction.' : ' junctions.') : '')); show('trail', { id: p.id }); },
     async del() {
       const t = trail(S.p.id); if (await ask(`Delete ${t.name}?`, 'Its rides and junction links go too. You can undo until you close the app.', [['Delete trail', 'danger'], ['Cancel']]) !== 0) return;
-      show('home'); commit({ trails: S.map.trails.filter(x => x.id !== t.id), junctions: S.map.junctions.map(j => ({ ...j, members: j.members.filter(m => m.trail !== t.id) })).filter(j => j.members.length > 1), rejected: (S.map.rejected || []).filter(r => !r.trails.includes(t.id)) }, t.name + ' deleted'); render();
+      show('home'); commit({ trails: S.map.trails.filter(x => x.id !== t.id), lots: S.map.lots.filter(l => l.trail !== t.id), junctions: S.map.junctions.map(j => ({ ...j, members: j.members.filter(m => m.trail !== t.id) })).filter(j => j.members.length > 1), rejected: (S.map.rejected || []).filter(r => !r.trails.includes(t.id)) }, t.name + ' deleted'); render();
     },
     flip() { const t = trail(S.p.id); commit(patchTrail(t.id, { dir: t.dir === 'forward' ? 'reverse' : 'forward' }), 'Direction reversed'); render(); },
     lim(b) {
@@ -717,14 +817,28 @@
       if (S.view === 'save') { const F = S.rec.form; F[k] = k === 'open' ? v === 'true' : v; if (k === 'mode') { F.touched = false; suggestLimit(); } }
       else if (S.view === 'trail') { const t = trail(S.p.id); if (k === 'open' && String(t.open) !== v) commit(patchTrail(t.id, { open: v === 'true' }), t.name + (v === 'true' ? ' opened' : ' closed')); if (k === 'dir' && (v === 'both') !== (t.dir === 'both')) commit(patchTrail(t.id, { dir: v === 'both' ? 'both' : 'forward' }), t.name + (v === 'both' ? ' is two-way' : ' is one-way')); }
       else if (k === 'radius') { st.set('radius', +v); recompute(); toast(S.sugg.length + (S.sugg.length === 1 ? ' junction' : ' junctions') + ' to check'); }
+      else if (k === 'lots') { st.set('lots', v === 'true'); M.lots(S.map.lots); }
       else if (k === 'theme') { st.set('theme', v); theme(); }
       render();
     },
     reask() { commit({ rejected: [] }, 'You will be asked again'); render(); },
+    dir(b) { const x = point(b), p = S.plan && !S.plan.to ? S.plan : newPlan(); p.to = x; S.plan = p; show('route'); },
+    from(b) { const x = point(b), p = S.plan || newPlan(); p.from = x; p.sig = null; S.plan = p; if (p.to) show('route'); else show('pick', { slot: 'to' }); },
+    addstop(b) { const x = point(b), p = S.plan || newPlan(); if (p.stops.length >= 8) { toast('Up to 8 stops'); return; } p.stops.push(x); p.sig = null; S.plan = p; if (p.to) show('route'); else show('pick', { slot: 'to' }); },
+    stopadd() { if (S.plan.stops.length >= 8) { toast('Up to 8 stops'); return; } show('pick', { slot: 'stop' }); },
+    unstop(b) { S.plan.stops.splice(b.dataset.i - 1, 1); S.plan.sig = null; show('route'); },
+    repick(b) { const i = +b.dataset.i, n = S.plan.stops.length; show('pick', { slot: i === 0 ? 'from' : i === n + 1 ? 'to' : i - 1 }); },
+    picked: b => choose(point(b)), unpick() { if (S.plan && S.plan.to) show('route'); else { S.plan = null; show('home'); } },
+    sel(b) { const p = S.plan; p.sel = +b.dataset.i; p.sig = p.res.routes[p.sel].sig; render(); drawRoute(false); },
+    close() { S.plan.close = true; show('route'); }, avoid: () => show('avoid'), steps: () => show('steps'), toroute: () => show('route'),
+    endroute() { S.plan = null; show('home'); },
+    mklots() { S.map.trails.length && commit({ lots: TM.lots.make(S.map) }, 'Lots made'); if (!st.settings.lots) st.set('lots', true); recompute(); if (S.view === 'home') { show('home'); M.fit(S.map.trails.map(t => t.line)); } else render(); },
+    lotdel() { const l = lot(S.p.id), n = lotName(l); A.home(); commit({ lots: S.map.lots.filter(x => x.id !== l.id) }, n + ' deleted'); render(); },
+    pindrop() { const p = S.map.pin; if (p) quiet({ pin: null, recents: S.map.recents.filter(r => r.at !== p.at) }); if (S.view === 'pin') A.home(); else render(); },
     noq() { S.q = ''; S.detent = 1; render(true); }, norec() { quiet({ recents: [] }); render(); },
     fav(b) { const id = b.dataset.id, on = starred(id); quiet({ favs: on ? S.map.favs.filter(x => x !== id) : S.map.favs.concat(id) }); toast(on ? 'Removed from favorites' : 'Added to favorites'); render(); },
     repin(b) { const r = S.map.recents.find(x => String(x.at) === b.dataset.at); if (!r) return; S.map = { ...S.map, pin: { pos: r.pos, at: r.at } }; seen(r); show('pin'); },
-    pindel() { quiet({ pin: null }); show('home'); toast('Pin removed'); },
+    pindel() { quiet({ pin: null }); A.home(); toast('Pin removed'); },
     pinsave() { newLm(S.map.pin.pos, { fromPin: true, from: ['pin'] }); },
     here() {
       const ok = S.fix && (practice() || Date.now() - S.fixAt < 5000);
@@ -734,7 +848,7 @@
     lmedit() { const l = lm(S.p.id); show('lmedit', { id: l.id, pos: l.pos, f: { name: l.name, icon: l.icon, note: l.note, photo: l.photo }, from: ['lm', { id: l.id }] }); },
     lmmove() { show('lmmove', { id: S.p.id, from: ['lm', { id: S.p.id }] }); },
     lmhere() { if (!S.fix || (!practice() && Date.now() - S.fixAt > 10000)) { gpsOn(); toast(practice() ? 'Press Play to start the pretend rider' : 'Finding you… try again in a moment'); return; } S.p.pos = S.spot = [S.fix.lng, S.fix.lat]; mks[0].setLngLat(S.spot); M.reveal(S.spot); spotInfo(); },
-    lmmoved() { const p = S.p; commit({ landmarks: S.map.landmarks.map(l => l.id === p.id ? { ...l, pos: p.pos.map(v => +v.toFixed(7)) } : l) }, lm(p.id).name + ' moved'); show('lm', { id: p.id }); },
+    lmmoved() { const p = S.p; commit({ landmarks: S.map.landmarks.map(l => l.id === p.id ? { ...l, pos: p.pos.map(v => +v.toFixed(7)), addr: null } : l) }, lm(p.id).name + ' moved'); show('lm', { id: p.id }); },
     lmicon(b) { S.p.f.icon = b.dataset.k; render(); },
     lmphoto: () => $('#photo').click(), lmnophoto() { S.p.f.photo = null; S.p.f.fresh = null; render(); },
     async lmsave() {
@@ -781,12 +895,15 @@
   document.addEventListener('input', e => {
     const t = e.target;
     if (t.id === 'q') { S.q = t.value; $('#toast').className = ''; if (S.detent < 2) S.detent = 2; render(); }
+    if (t.id === 'pq') { S.p.q = t.value; render(); }
     if (t.id === 's-name') S.rec.form.name = t.value; if (t.id === 'l-name') S.p.f.name = t.value; if (t.id === 'l-note') S.p.f.note = t.value;
     if (t.dataset.trim) { const p = S.p, k = t.dataset.trim, o = k === 'a' ? 'b' : 'a'; p[k] = Math.min(+t.value, p.L - p[o] - 6); if (p[k] < +t.value) t.value = p[k]; V.trim.draw(); }
     if (t.dataset.sim === 'mph') { S.sim.mph = +t.value; $('#sim-mph').textContent = t.value + ' mph'; }
   });
   document.addEventListener('change', e => {
     const t = e.target, k = t.dataset.sim;
+    if (t.dataset.av) { S.plan.avoid[t.checked ? 'add' : 'delete'](t.dataset.av); S.plan.sig = null; S.plan.close = false; }
+    if (t.id === 'lot-name') { const l = lot(S.p.id), v = t.value.trim(); if (l && v !== l.name) { commit({ lots: S.map.lots.map(x => x.id === l.id ? { ...x, name: v } : x) }, v ? 'Named ' + v : 'Name removed'); render(); } }
     if (t.id === 't-name') { const r = trail(S.p.id), v = t.value.trim(); if (v && r && v !== r.name) commit(patchTrail(r.id, { name: v }), 'Renamed to ' + v); if (S.view === 'trail') render(); }
     if (t.dataset.m) { const p = S.p, on = t.checked, id = t.dataset.m.split('@')[0]; p.on[on ? 'add' : 'delete'](t.dataset.m); p.add = p.add || new Set(); p.off = p.off || new Set(); p.add[on ? 'add' : 'delete'](id); p.off[on ? 'delete' : 'add'](id); M.pick(membersLines(p.list.filter(m => p.on.has(mkey(m))))); render(); }
     if (k === 'ride') { S.sim.ride = +t.value; S.sim.rider = null; S.sim.mph = TM.practice.RIDES[S.sim.ride].limit; top(); }
@@ -800,7 +917,13 @@
     if (S.held) { S.held = false; return; } if (S.rec || ink) return;
     if (S.view === 'place') { if (!S.p.id) { S.p.pos = [e.lngLat.lng, e.lngLat.lat]; mks[0].setLngLat(S.p.pos); V.place.near(); render(); } return; }
     if (S.view === 'lmmove') { S.p.pos = S.spot = [e.lngLat.lng, e.lngLat.lat]; mks[0].setLngLat(S.spot); spotInfo(); return; }
-    if (['trim', 'lmedit'].includes(S.view)) return;
+    if (['trim', 'lmedit', 'steps', 'avoid'].includes(S.view)) return;
+    const hitLot = () => { const f = M.gl.queryRenderedFeatures(e.point, { layers: ['lots'] })[0]; return f && f.properties.id; };
+    if (S.view === 'pick') {
+      const k = M.hit(e.point, ['lm'], 18), l = !k && !M.hit(e.point, ['trail', 'trail-closed'], 10) && hitLot(), pin = e.originalEvent && e.originalEvent.target.closest('.pin');
+      choose(pin ? { kind: 'pin', pos: S.map.pin.pos } : k ? { kind: 'lm', id: k } : l ? { kind: 'lot', id: l } : { kind: 'spot', pos: [e.lngLat.lng, e.lngLat.lat] }); return;
+    }
+    if (S.view === 'route') { const r = M.hit(e.point, ['route-on', 'route-other'], 22); if (r) { A.sel({ dataset: { i: r.slice(1) } }); return; } }
     if (e.originalEvent && e.originalEvent.target.closest && e.originalEvent.target.closest('.pin') && S.view !== 'joinj') { show('pin'); return; }
     const j = M.hit(e.point, ['joints'], 20);
     if (S.view === 'joinj') {
@@ -817,10 +940,11 @@
     const k = M.hit(e.point, ['lm'], 15), near = M.hit(e.point, ['joints'], 14);
     if (k) { A.open({ dataset: { id: k } }); return; }
     if (near) { show('joint', { id: near }); return; }
-    const t = M.hit(e.point, ['trail', 'trail-closed', 'trail-edge'], 22); if (t) { A.open({ dataset: { id: t } }); return; }
+    const t = M.hit(e.point, ['trail', 'trail-closed', 'trail-edge'], 22); if (t) { const f = G.frame([e.lngLat.lng, e.lngLat.lat]), xy = S.lay.full[t].map(f.to), q = G.project(xy, G.cum(xy), [0, 0]); A.open({ dataset: { id: t }, at: f.from(q.q) }); return; }
     const wide = M.hit(e.point, ['lm'], 24); if (wide) { A.open({ dataset: { id: wide } }); return; }
     if (j) { show('joint', { id: j }); return; }
-    if (['trail', 'joint', 'pin', 'lm'].includes(S.view)) show('home');
+    const o = hitLot(); if (o) { A.open({ dataset: { id: o } }); return; }
+    if (['trail', 'joint', 'pin', 'lm', 'lot'].includes(S.view)) A.home();
   }
 
   /* ---------- updates ---------- */
@@ -848,7 +972,7 @@
 
   (async function start() {
     updates();
-    try { await st.use(st.settings.space); S.map = await st.loadMap(); }
+    try { await st.use(st.settings.space); const m = await st.loadMap(); S.map = TM.lots.assign(m); if (S.map !== m) await st.saveMap(S.map); }
     catch (e) { console.error(e); $('#body').innerHTML = `<h2>Can't open saved trails</h2><p>${esc(e.message || e)}. Close the app fully and open it again. If you're in a private browsing tab, use a normal one.</p>`; return; }
     if (practice()) { if (!S.map.trails.length) await fillPractice(); simStart(); }
     theme(); show2(); top();

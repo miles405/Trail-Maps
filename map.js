@@ -17,7 +17,7 @@
 
   function init(el) {
     const src = { satellite: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Imagery © Esri, Vantor, Earthstar Geographics' } };
-    for (const s of ['trails', 'joints', 'maybe', 'pick', 'live', 'cut', 'draft', 'stroke', 'acc', 'lm']) src[s] = { type: 'geojson', data: EMPTY, tolerance: 0.1, maxzoom: 20 };
+    for (const s of ['trails', 'joints', 'maybe', 'pick', 'live', 'cut', 'draft', 'stroke', 'acc', 'lm', 'lots', 'lotn', 'routes', 'dots']) src[s] = { type: 'geojson', data: EMPTY, tolerance: 0.1, maxzoom: 20 };
     const cap = { 'line-cap': 'round', 'line-join': 'round' }, open = ['==', ['get', 'open'], true];
     map = new maplibregl.Map({
       container: el, center: [0, 0], zoom: 2, maxZoom: 21, minZoom: 2, maxPitch: 60, attributionControl: false, fadeDuration: 100, pitchWithRotate: false,
@@ -25,11 +25,17 @@
         version: 8, sources: src, layers: [
           { id: 'land', type: 'background', paint: {} },
           { id: 'satellite', type: 'raster', source: 'satellite', layout: { visibility: 'none' } },
+          { id: 'lots', type: 'fill', source: 'lots', minzoom: 13.5, paint: { 'fill-opacity': 0.55 } },
+          { id: 'lot-edge', type: 'line', source: 'lots', minzoom: 13.5, paint: { 'line-width': 1.2, 'line-opacity': 0.8 } },
           { id: 'acc', type: 'fill', source: 'acc', paint: { 'fill-color': BLUE, 'fill-opacity': 0.12 } },
           { id: 'pick-glow', type: 'line', source: 'pick', layout: cap, paint: { 'line-color': BLUE, 'line-opacity': 0.28, 'line-width': wide(2.6) } },
           { id: 'trail-edge', type: 'line', source: 'trails', layout: cap, paint: { 'line-width': wide(1.5) } },
           { id: 'trail', type: 'line', source: 'trails', filter: open, layout: cap, paint: { 'line-width': wide(1) } },
           { id: 'trail-closed', type: 'line', source: 'trails', filter: ['!', open], layout: { 'line-join': 'round' }, paint: { 'line-width': wide(0.8), 'line-dasharray': [1.6, 1.2] } },
+          { id: 'route-other', type: 'line', source: 'routes', filter: ['!', ['get', 'on']], layout: cap, paint: { 'line-color': '#7fb0ea', 'line-width': wide(1.15) } },
+          { id: 'route-edge', type: 'line', source: 'routes', filter: ['get', 'on'], layout: cap, paint: { 'line-color': '#0a4a9c', 'line-width': wide(1.5) } },
+          { id: 'route-on', type: 'line', source: 'routes', filter: ['get', 'on'], layout: cap, paint: { 'line-color': BLUE, 'line-width': wide(1.15) } },
+          { id: 'dots', type: 'line', source: 'dots', layout: cap, paint: { 'line-color': BLUE, 'line-width': 5, 'line-dasharray': [0.01, 2] } },
           { id: 'pick', type: 'line', source: 'pick', layout: cap, paint: { 'line-color': BLUE, 'line-width': wide(1) } },
           { id: 'cut', type: 'line', source: 'cut', layout: cap, paint: { 'line-color': '#d93a2b', 'line-width': wide(1) } },
           { id: 'draft', type: 'line', source: 'draft', layout: cap, paint: { 'line-color': '#1c9c4b', 'line-width': wide(0.8) } },
@@ -38,6 +44,7 @@
           { id: 'arrows', type: 'symbol', source: 'trails', filter: ['!=', ['get', 'dir'], 'both'], minzoom: 14, layout: { 'symbol-placement': 'line', 'symbol-spacing': 70, 'icon-image': 'arrow', 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.45, 18, 0.8], 'icon-rotate': ['case', ['==', ['get', 'dir'], 'reverse'], 180, 0], 'icon-allow-overlap': true, 'icon-keep-upright': false, 'icon-rotation-alignment': 'map' }, paint: {} },
           { id: 'joints', type: 'circle', source: 'joints', minzoom: 14.5, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 14.5, 2.5, 18, 6.5], 'circle-color': '#ffffff', 'circle-stroke-color': '#5b6a78', 'circle-stroke-width': 2.5 } },
           { id: 'names', type: 'symbol', source: 'trails', minzoom: 13.5, layout: { 'symbol-placement': 'line', 'symbol-spacing': 260, 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 14, 'text-offset': [0, 1.1], 'text-max-angle': 40 }, paint: { 'text-halo-width': 1.8 } },
+          { id: 'lotn', type: 'symbol', source: 'lotn', minzoom: 16, layout: { 'text-field': ['get', 'n'], 'text-font': FONT, 'text-size': 12 }, paint: { 'text-halo-width': 1.2 } },
           { id: 'lm', type: 'symbol', source: 'lm', minzoom: 11, layout: { 'icon-image': ['concat', 'lm-', ['get', 'icon']], 'icon-size': ['interpolate', ['linear'], ['zoom'], 12, 0.6, 16, 1], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'text-field': ['step', ['zoom'], '', 14, ['get', 'name']], 'text-font': FONT, 'text-size': 14, 'text-anchor': 'top', 'text-offset': [0, 1.2], 'text-optional': true, 'text-max-width': 9 }, paint: { 'text-halo-width': 1.8 } },
           { id: 'maybe', type: 'circle', source: 'maybe', paint: { 'circle-radius': 13, 'circle-color': '#f08a00', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2.5 } },
           { id: 'maybe-q', type: 'symbol', source: 'maybe', layout: { 'text-field': '?', 'text-font': FONT, 'text-size': 17, 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#fff' } }
@@ -79,7 +86,7 @@
     P('trail-edge', 'line-color', ['case', ['get', 'island'], '#f08a00', c.edge]);
     P('trail-closed', 'line-color', c.closed);
     P('arrows', 'icon-color', c.arrow);
-    P('names', 'text-color', c.text); P('names', 'text-halo-color', c.halo); P('lm', 'text-color', c.text); P('lm', 'text-halo-color', c.halo);
+    P('names', 'text-color', c.text); P('names', 'text-halo-color', c.halo); P('lm', 'text-color', c.text); P('lots', 'fill-color', sat ? '#e8dcb0' : dark ? '#3f5145' : '#d3dcc0'); P('lots', 'fill-opacity', sat ? 0.3 : 0.75); P('lot-edge', 'line-color', sat ? '#fff' : dark ? '#6d8373' : '#a3b08c'); P('lotn', 'text-color', c.text); P('lotn', 'text-halo-color', c.halo); P('lm', 'text-halo-color', c.halo);
   }
   const set = (id, features) => { last[id] = features; map.getSource(id).setData({ type: 'FeatureCollection', features }); };
 
@@ -90,9 +97,15 @@
       set('trails', m.trails.filter(t => lay.full[t.id]).map(t => line(lay.full[t.id], { id: t.id, name: t.name, open: !!t.open, dir: t.dir, island: islands.includes(t.id) })));
       set('joints', m.junctions.map(j => point(j.pos, { id: j.id })));
       set('maybe', sugg.map(s => point(s.pos, { id: s.id })));
-      this.places(m.landmarks);
+      this.places(m.landmarks); this.lots(m.lots);
     },
     places(l, hide) { set('lm', l.filter(x => x.id !== hide).map(x => point(x.pos, { id: x.id, name: x.name, icon: ICONS[x.icon] ? x.icon : 'place' }))); },
+    lots(l) {
+      l = TM.store.settings.lots ? l : [];
+      set('lots', l.map(x => ({ type: 'Feature', properties: { id: x.id }, geometry: { type: 'Polygon', coordinates: [x.rect.concat([x.rect[0]])] } })));
+      set('lotn', l.map(x => point(x.pos, { id: x.id, n: x.name || String(x.num) })));
+    },
+    routes(list, sel, dots) { set('routes', (list || []).map((r, i) => line(r.line, { id: 'r' + i, on: i === sel })).filter(f => f.geometry.coordinates.length > 1)); set('dots', (dots || []).map(l => line(l))); },
     pin(pos) {
       const e = document.createElement('div'); e.className = 'pin'; e.setAttribute('aria-label', 'Dropped pin');
       e.innerHTML = '<svg viewBox="0 0 44 56"><ellipse cx="22" cy="52" rx="7" ry="2.500" fill="rgba(0,0,0,.3)"/><path d="M22 51C20 40 6 34 6 20a16 16 0 0132 0c0 14-14 20-16 31z" fill="#d92f25" stroke="#fff" stroke-width="2.500"/><circle cx="22" cy="20" r="6" fill="#fff"/></svg>';
