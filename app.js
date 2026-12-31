@@ -23,7 +23,7 @@
   /* ---------- saving, undo ---------- */
   function recompute() {
     S.lay = N.layout(S.map); S.isl = N.islands(S.map, S.lay); S.sugg = N.suggest(S.map, R());
-    M.draw(S.map, S.lay, S.isl, S.sugg); drawPin();
+    M.draw(S.map, S.lay, S.isl, S.sugg); drawPin(); buttons();
   }
   let chain = Promise.resolve();
   function persist(extra) {
@@ -274,7 +274,7 @@
   function buttons() {
     const b = M.gl ? M.gl.getBearing() : 0;
     $('#btns').innerHTML = (practice() ? '' : `<button data-act="layers" class="${st.settings.satellite ? 'on' : ''}" aria-pressed="${st.settings.satellite}" aria-label="Satellite view">${ic('layers')}</button>`) +
-      `<button data-act="me" class="${S.follow ? 'on' : ''}" aria-pressed="${S.follow}" aria-label="Follow my location">${ic('me')}</button>` +
+      `<button data-act="me" class="${S.follow ? 'on' : ''}" aria-pressed="${S.follow}" aria-label="Follow my location">${ic('me')}</button>` + (S.map.lots.length ? `<button data-act="lotview" class="${st.settings.lots ? 'on' : ''}" aria-pressed="${st.settings.lots}" aria-label="Show lots">${ic('lot')}</button>` : '') +
       `<button data-act="north" class="compass" aria-label="Turn map north up" ${Math.abs(b) < 1 ? 'style="display:none"' : ''}><svg class="i" viewBox="0 0 24 24" style="transform:rotate(${-b}deg)"><path d="M12 3l4 9H8z" fill="#d93a2b" stroke="none"/><path d="M12 21l4-9H8z" fill="currentColor" stroke="none" opacity=".5"/></svg></button>`;
   }
 
@@ -339,7 +339,7 @@
       if (q) {
         const rank = n => { n = n.toLowerCase(); return n.startsWith(q) ? 0 : n.includes(' ' + q) ? 1 : 2; };
         const hit = T.concat(L).filter(x => (x.name + ' ' + (x.addr ? addr(x.addr) : '')).toLowerCase().includes(q) || (x.note || '').toLowerCase().includes(q)).sort((a, b) => rank(a.name) - rank(b.name) || by(a, b))
-          .concat(S.map.lots.filter(l => (l.name + ' ' + addr(l)).toLowerCase().includes(q)).sort((a, b) => a.num - b.num)).slice(0, 60);
+          .concat(seenLots().filter(l => (l.name + ' ' + addr(l)).toLowerCase().includes(q)).sort((a, b) => a.num - b.num)).slice(0, 60);
         return h + (hit.length ? list(hit.map(x => row({ id: x.id }))) : `<p class="soft">Nothing called "${esc(S.q)}".</p>`);
       }
       h += `<button class="btn rec wide" data-act="rec">${ic('ride')} Record a trail</button><button class="btn wide" data-act="here">${ic('star')} Add landmark where I am</button>`;
@@ -501,7 +501,7 @@
       <div class="field"><span>Backup</span><div class="grid2"><button class="btn" data-act="export">${ic('out')} Export</button><button class="btn" data-act="import">${ic('in')} Import</button></div><p class="soft small">Your map lives only on this phone. If you delete the app, it's gone. Export a backup after you map trails and keep it somewhere private, like iCloud Drive. The file contains your trail locations.</p></div>
       <div class="field"><span>Look for junctions within</span>${seg('radius', s.radius, [[15, '15 ft'], [20, '20 ft'], [30, '30 ft'], [45, '45 ft']])}<p class="soft small">Go lower if it asks about trails that don't connect. Go higher if it misses real junctions.</p></div>
       ${n ? `<button class="btn wide" data-act="reask">Ask again about ${n} ${n === 1 ? 'spot' : 'spots'} I said no to</button>` : ''}
-      <div class="field"><span>Pretend lots</span>${S.map.lots.length ? seg('lots', s.lots, [['true', 'Show'], ['false', 'Hide']]) : ''}<button class="btn wide" data-act="mklots" ${S.map.trails.length ? '' : 'disabled'}>${S.map.lots.length ? 'Shuffle for a new set' : 'Make lots along my trails'}</button><p class="soft small">Made-up lots with made-up addresses, just for fun. They aren't property lines.</p></div>
+      <div class="field"><span>Pretend lots</span>${S.map.lots.length ? seg('lots', s.lots, [['true', 'Show'], ['false', 'Hide']]) : ''}<button class="btn wide" data-act="mklots" ${S.map.trails.length ? '' : 'disabled'}>${S.map.lots.length ? 'Shuffle for a new set' : 'Make lots along my trails'}</button><p class="soft small">Made-up lots with made-up addresses, just for fun. They aren't property lines. The house button on the map shows or hides them.</p></div>
       <div class="field"><span>Appearance</span>${seg('theme', s.theme, [['auto', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']])}</div>
       <div class="field"><span>Practice map</span><p class="soft small">Made-up trails and a pretend rider, so you can try things indoors. It's kept separate from your real map.</p>${practice() ? `<button class="btn go wide" data-act="practice">Go back to my real map</button><button class="btn wide" data-act="reset">Reset the practice map</button>` : `<button class="btn wide" data-act="practice">Open the practice map</button>`}</div>
       <div class="field"><span>App version ${TM.VERSION}</span><button class="btn wide" data-act="check">Check for updates</button><p class="soft small">Trails, landmarks, lots and routes. Turn-by-turn navigation comes in the next version.</p></div>`;
@@ -623,6 +623,7 @@
   }
 
   /* ---------- addresses and lots ---------- */
+  const showLots = on => { st.set('lots', on); M.lots(S.map.lots); buttons(); }, seenLots = () => (st.settings.lots ? S.map.lots : []);
   const lot = id => S.map.lots.find(l => l.id === id);
   const addr = a => { const t = a && trail(a.trail); return t ? a.num + ' ' + t.name : ''; };
   const lotName = l => l.name || addr(l);
@@ -701,7 +702,7 @@
     html() {
       const s = S.p.slot, q = (S.p.q || '').trim().toLowerCase(), it = (kind, id, icon, a, b) => `<button class="item" data-act="picked" data-kind="${kind}" data-id="${id}">${icon}<span><b>${esc(a)}</b>${b ? `<small>${esc(b)}</small>` : ''}</span></button>`;
       const L = S.map.landmarks.map(l => ({ id: l.id, n: l.name, a: addr(l.addr), h: it('lm', l.id, lmIcon(l.icon), l.name, addr(l.addr)) })), T = S.map.trails.map(t => ({ id: t.id, n: t.name, a: '', h: it('trail', t.id, `<i class="sign">${t.limit}</i>`, t.name, t.open ? '' : 'Closed') }));
-      const O = q ? S.map.lots.map(l => ({ id: l.id, n: lotName(l), a: addr(l), h: it('lot', l.id, lotIcon, lotName(l), l.name ? addr(l) : 'Lot') })) : [], fav = x => (starred(x.id) ? 0 : 1);
+      const O = q ? seenLots().map(l => ({ id: l.id, n: lotName(l), a: addr(l), h: it('lot', l.id, lotIcon, lotName(l), l.name ? addr(l) : 'Lot') })) : [], fav = x => (starred(x.id) ? 0 : 1);
       const all = L.concat(T).sort((a, b) => fav(a) - fav(b) || a.n.localeCompare(b.n)).concat(O).filter(x => !q || (x.n + ' ' + x.a).toLowerCase().includes(q)).slice(0, 60);
       return head(s === 'from' ? 'Start from' : s === 'to' ? 'Where to?' : 'Add a stop', 'unpick') + `<div class="search"><label>${ic('search')}<input id="pq" type="text" placeholder="Search, or tap the map" value="${esc(S.p.q || '')}" autocomplete="off" autocorrect="off" aria-label="Search places"></label></div>` +
         `<div class="list">${q ? '' : it('me', '', `<i class="lmi" style="background:#1677e8">${ic('me')}</i>`, 'My location') + (S.map.pin ? it('pin', '', `<i class="lmi" style="background:#d92f25">${ic('pin')}</i>`, 'Dropped pin') : '')}${all.map(x => x.h).join('')}</div>`;
@@ -817,7 +818,7 @@
       if (S.view === 'save') { const F = S.rec.form; F[k] = k === 'open' ? v === 'true' : v; if (k === 'mode') { F.touched = false; suggestLimit(); } }
       else if (S.view === 'trail') { const t = trail(S.p.id); if (k === 'open' && String(t.open) !== v) commit(patchTrail(t.id, { open: v === 'true' }), t.name + (v === 'true' ? ' opened' : ' closed')); if (k === 'dir' && (v === 'both') !== (t.dir === 'both')) commit(patchTrail(t.id, { dir: v === 'both' ? 'both' : 'forward' }), t.name + (v === 'both' ? ' is two-way' : ' is one-way')); }
       else if (k === 'radius') { st.set('radius', +v); recompute(); toast(S.sugg.length + (S.sugg.length === 1 ? ' junction' : ' junctions') + ' to check'); }
-      else if (k === 'lots') { st.set('lots', v === 'true'); M.lots(S.map.lots); }
+      else if (k === 'lots') showLots(v === 'true');
       else if (k === 'theme') { st.set('theme', v); theme(); }
       render();
     },
@@ -863,6 +864,7 @@
     export: exportFile, import: () => $('#file').click(),
     practice: () => openSpace(practice() ? 'home' : 'practice'),
     async reset() { if (await ask('Reset the practice map?', 'Your changes to the made-up trails are lost. Your real map is not touched.', [['Reset', 'danger'], ['Cancel']]) !== 0) return; await chain; await fillPractice(); S.undo = []; S.redo = []; recompute(); show('home'); M.fit(S.map.trails.map(t => t.line)); },
+    lotview() { showLots(!st.settings.lots); toast(st.settings.lots ? 'Lots shown' : 'Lots hidden'); if (S.view === 'home' || S.view === 'pick' || S.view === 'settings') render(); },
     async layers() {
       if (!st.settings.satellite) {
         if (!navigator.onLine) { toast('Satellite view needs internet'); return; }

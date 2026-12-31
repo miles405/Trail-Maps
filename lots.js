@@ -39,24 +39,25 @@
   function make(map, random) {
     const R = random || Math.random; if (!map.trails.length) return [];
     const f = G.frame(map.trails[0].line[0]), T = map.trails.map(t => { const xy = t.line.map(f.to), c = G.cum(xy); return { t, xy, c, L: c[c.length - 1] }; });
-    const total = T.reduce((a, t) => a + t.L, 0), marks = (map.landmarks || []).map(l => f.to(l.pos)), GAP = 6, SET = 5;
-    const segs = T.flatMap(t => t.xy.slice(1).map((b, i) => [t.xy[i], b]));
-    let n = Math.min(80, Math.max(1, Math.round(total / FT / 220)));
-    for (; n > 0; n = Math.floor(n * 0.85)) {
+    const total = T.reduce((a, t) => a + t.L, 0), marks = (map.landmarks || []).map(l => f.to(l.pos)), GAP = 3, SET = 5;
+    const segs = T.flatMap(t => t.xy.slice(1).map((b, i) => [t.xy[i], b, Math.hypot(b[0] - t.xy[i][0], b[1] - t.xy[i][1])]));
+    let n = Math.min(240, Math.max(1, Math.round(total * 3 / FT / 220)));
+    for (; n > 0; n = Math.floor(n * 0.96)) {
       const lots = [], taken = new Set((map.landmarks || []).map(l => l.addr).filter(Boolean).map(a => a.trail + ':' + a.num)); let ok = true;
       for (let i = n - 1; i >= 0 && ok; i--) { // widest first, so big lots find room and the mix stays right
         const w = width((i + 0.5) / n) * FT; ok = false;
-        for (let k = 0; k < 120 && !ok; k++) {
+        for (let k = 0; k < 500 && !ok; k++) {
           let r = R() * total, t = T[0]; for (t of T) { if (r < t.L) break; r -= t.L; }
-          if (t.L < w) continue; const m = w / 2 + R() * (t.L - w), left = R() < 0.5, d = (k < 60 ? 80 + 80 * R() : 60 + 30 * R()) * FT;
+          if (t.L < w) continue; const m = w / 2 + R() * (t.L - w), left = R() < 0.5, d = (k < 60 ? 80 + 80 * R() : k < 200 ? 60 + 30 * R() : 45 + 20 * R()) * FT;
           const o = G.at(t.xy, t.c, m), h = G.dirAt(t.xy, t.c, m, w / 2), ux = Math.cos(h), uy = Math.sin(h), vx = left ? -uy : uy, vy = left ? ux : -ux;
           const loc = p => [(p[0] - o[0]) * ux + (p[1] - o[1]) * uy, (p[0] - o[0]) * vx + (p[1] - o[1]) * vy], out = (a, b) => [o[0] + ux * a + vx * b, o[1] + uy * a + vy * b];
-          if (segs.some(s => hits(loc(s[0]), loc(s[1]), -w / 2 - 1.5, SET - 2, w / 2 + 1.5, SET + d + 3))) continue;
+          const reach = w / 2 + SET + d + 5; // skip anything too far away to matter
+          if (segs.some(s => Math.hypot(s[0][0] - o[0], s[0][1] - o[1]) < reach + s[2] && hits(loc(s[0]), loc(s[1]), -w / 2 - 1.5, SET - 2, w / 2 + 1.5, SET + d + 3))) continue;
           if (marks.some(p => { const q = loc(p); return Math.abs(q[0]) < w / 2 + 4 && q[1] > SET - 4 && q[1] < SET + d + 4; })) continue;
           const box = [out(-w / 2, SET), out(w / 2, SET), out(w / 2, SET + d), out(-w / 2, SET + d)];
-          if (lots.some(l => !apart(l.box, box, GAP))) continue;
+          if (lots.some(l => Math.hypot(l.front[0] - o[0], l.front[1] - o[1]) < reach + l.reach && !apart(l.box, box, GAP))) continue;
           const num = number(m, left), key = t.t.id + ':' + num; if (taken.has(key)) continue; taken.add(key);
-          lots.push({ box, w, d, trail: t.t.id, num, front: o, mid: out(0, SET + d / 2) }); ok = true;
+          lots.push({ box, w, d, reach, trail: t.t.id, num, front: o, mid: out(0, SET + d / 2) }); ok = true;
         }
       }
       if (ok) return lots.map(l => ({ id: TM.net.uid('lot'), trail: l.trail, num: l.num, name: '', rect: l.box.map(f.from), front: f.from(l.front), pos: f.from(l.mid), w: Math.round(l.w / FT), d: Math.round(l.d / FT) }));
