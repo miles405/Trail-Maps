@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; child-src blob:; img-src 'self' data: blob: https://server.arcgisonline.com; connect-src 'self' blob: data: https://server.arcgisonline.com; style-src 'self' 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trail Maps">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#e6eedb">
+<title>Trail Maps</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="maplibre-gl.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="map"></div>
+<div id="scrim"></div>
+<div id="top"></div>
+<div id="btns"></div>
+<section id="sheet" aria-label="Trail Maps">
+  <div id="grab" role="button" tabindex="0" aria-label="Resize panel"><i></i></div>
+  <div id="body"></div>
+</section>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="ask"></dialog>
+<input id="file" type="file" accept=".json,application/json" hidden>
+<script src="version.js"></script>
+<script src="maplibre-gl.js"></script>
+<script src="geo.js"></script>
+<script src="network.js"></script>
+<script src="store.js"></script>
+<script src="practice.js"></script>
+<script src="map.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
