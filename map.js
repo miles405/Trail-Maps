@@ -11,13 +11,13 @@
   const FONT = ['-apple-system', 'Segoe UI', 'sans-serif'];
   const line = (coordinates, properties) => ({ type: 'Feature', properties: properties || {}, geometry: { type: 'LineString', coordinates } });
   const point = (coordinates, properties) => ({ type: 'Feature', properties: properties || {}, geometry: { type: 'Point', coordinates } });
-  let map, ready, meMarker, dark = false, sat = false, last = {};
+  let map, ready, meMarker, puck = null, dark = false, sat = false, last = {};
 
   function wide(k) { return ['interpolate', ['exponential', 1.6], ['zoom'], 12, 1.6 * k, 15, 4 * k, 18, 11 * k, 21, 26 * k]; }
 
   function init(el) {
     const src = { satellite: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Imagery © Esri, Vantor, Earthstar Geographics' } };
-    for (const s of ['trails', 'joints', 'maybe', 'pick', 'live', 'cut', 'draft', 'stroke', 'acc', 'lm', 'lots', 'lotn', 'routes', 'dots']) src[s] = { type: 'geojson', data: EMPTY, tolerance: 0.1, maxzoom: 20 };
+    for (const s of ['trails', 'joints', 'maybe', 'pick', 'live', 'cut', 'draft', 'stroke', 'acc', 'lm', 'lots', 'lotn', 'routes', 'dots', 'turn', 'turnhead']) src[s] = { type: 'geojson', data: EMPTY, tolerance: 0.1, maxzoom: 20 };
     const cap = { 'line-cap': 'round', 'line-join': 'round' }, open = ['==', ['get', 'open'], true];
     map = new maplibregl.Map({
       container: el, center: [0, 0], zoom: 2, maxZoom: 21, minZoom: 2, maxPitch: 60, attributionControl: false, fadeDuration: 100, pitchWithRotate: false,
@@ -35,6 +35,9 @@
           { id: 'route-other', type: 'line', source: 'routes', filter: ['!', ['get', 'on']], layout: cap, paint: { 'line-color': '#7fb0ea', 'line-width': wide(1.15) } },
           { id: 'route-edge', type: 'line', source: 'routes', filter: ['get', 'on'], layout: cap, paint: { 'line-color': '#0a4a9c', 'line-width': wide(1.5) } },
           { id: 'route-on', type: 'line', source: 'routes', filter: ['get', 'on'], layout: cap, paint: { 'line-color': BLUE, 'line-width': wide(1.15) } },
+          { id: 'turn-edge', type: 'line', source: 'turn', layout: cap, paint: { 'line-color': '#0a3a7a', 'line-width': wide(1.15) } },
+          { id: 'turn', type: 'line', source: 'turn', layout: cap, paint: { 'line-color': '#fff', 'line-width': wide(0.75) } },
+          { id: 'turnhead', type: 'symbol', source: 'turnhead', layout: { 'icon-image': 'head', 'icon-size': ['interpolate', ['exponential', 1.6], ['zoom'], 15, 0.35, 18, 0.95, 21, 1.8], 'icon-rotate': ['get', 'rot'], 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true } },
           { id: 'dots', type: 'line', source: 'dots', layout: cap, paint: { 'line-color': BLUE, 'line-width': 5, 'line-dasharray': [0.01, 2] } },
           { id: 'pick', type: 'line', source: 'pick', layout: cap, paint: { 'line-color': BLUE, 'line-width': wide(1) } },
           { id: 'cut', type: 'line', source: 'cut', layout: cap, paint: { 'line-color': '#d93a2b', 'line-width': wide(1) } },
@@ -54,7 +57,7 @@
     map.touchPitch.disable();
     map.addControl(new maplibregl.ScaleControl({ unit: 'imperial', maxWidth: 90 }), 'top-left');
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-left');
-    ready = new Promise(ok => map.once('load', () => { map.addImage('arrow', arrow(), { sdf: true, pixelRatio: 2 }); for (const k in ICONS) map.addImage('lm-' + k, badge(k), { pixelRatio: 3 }); paint(); ok(); }));
+    ready = new Promise(ok => map.once('load', () => { map.addImage('arrow', arrow(), { sdf: true, pixelRatio: 2 }); map.addImage('head', head(), { pixelRatio: 2 }); for (const k in ICONS) map.addImage('lm-' + k, badge(k), { pixelRatio: 3 }); paint(); ok(); }));
     return ready;
   }
   // Landmark pictures: original line drawings on a coloured disc
@@ -77,6 +80,10 @@
     x.lineWidth = 9; x.lineCap = x.lineJoin = 'round'; x.strokeStyle = '#000';
     x.beginPath(); x.moveTo(16, 10); x.lineTo(32, 24); x.lineTo(16, 38); x.stroke();
     return x.getImageData(0, 0, 48, 48);
+  }
+  function head() { // the point of the white turn arrow
+    const c = document.createElement('canvas'); c.width = c.height = 80; const x = c.getContext('2d'); x.lineJoin = 'round'; x.lineWidth = 7; x.strokeStyle = '#0a3a7a'; x.fillStyle = '#fff';
+    x.beginPath(); x.moveTo(40, 8); x.lineTo(70, 56); x.lineTo(10, 56); x.closePath(); x.stroke(); x.fill(); return x.getImageData(0, 0, 80, 80);
   }
   function paint() {
     const c = sat ? COL.sat : dark ? COL.dark : COL.light, P = (l, k, v) => map.setPaintProperty(l, k, v);
@@ -106,6 +113,20 @@
       set('lotn', l.map(x => point(x.pos, { id: x.id, n: x.name || String(x.num) })));
     },
     routes(list, sel, dots) { set('routes', (list || []).map((r, i) => line(r.line, { id: 'r' + i, on: i === sel })).filter(f => f.geometry.coordinates.length > 1)); set('dots', (dots || []).map(l => line(l))); },
+    // Navigation: the bend coming up, my arrow, and the tilted view that follows it
+    turn(l) {
+      if (!l || l.length < 2) { if (last.turn && last.turn.length) { set('turn', []); set('turnhead', []); } return; }
+      const f = G.frame(l[0]), q = l.map(f.to), b = q[q.length - 1], a = G.at(q, G.cum(q), Math.max(0, G.lengthOf(q) - 5));
+      set('turn', [line(l)]); set('turnhead', [point(l[l.length - 1], { rot: 90 - Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI })]);
+    },
+    puck(pos, deg) {
+      if (!pos) { if (puck) puck.remove(); puck = null; return; }
+      if (!puck) { const e = document.createElement('div'); e.className = 'puck'; e.setAttribute('aria-label', 'My location'); e.innerHTML = '<svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="28" fill="#fff"/><circle cx="30" cy="30" r="24.5" fill="#1677e8"/><path d="M30 12l13 32-13-7-13 7z" fill="#fff"/></svg>'; puck = new maplibregl.Marker({ element: e, rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat(pos).addTo(map); }
+      puck.setLngLat(pos); puck.setRotation(deg);
+    },
+    navPad() { const p = this.pad(), top = document.getElementById('top').getBoundingClientRect().bottom, bot = innerHeight - document.getElementById('sheet').getBoundingClientRect().top, room = innerHeight - top - bot; return { top: Math.round(top + room * 0.42), bottom: Math.round(Math.min(bot, innerHeight * 0.5)), left: innerWidth >= 700 ? 400 : 0, right: 0 }; },
+    drive(center, bearing, zoom, padding) { map.jumpTo({ center, bearing, zoom, pitch: 50, padding }); },
+    flat() { map.jumpTo({ center: map.unproject([innerWidth / 2, innerHeight / 2]), bearing: 0, pitch: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } }); },
     pin(pos) {
       const e = document.createElement('div'); e.className = 'pin'; e.setAttribute('aria-label', 'Dropped pin');
       e.innerHTML = '<svg viewBox="0 0 44 56"><ellipse cx="22" cy="52" rx="7" ry="2.500" fill="rgba(0,0,0,.3)"/><path d="M22 51C20 40 6 34 6 20a16 16 0 0132 0c0 14-14 20-16 31z" fill="#d92f25" stroke="#fff" stroke-width="2.500"/><circle cx="22" cy="20" r="6" fill="#fff"/></svg>';

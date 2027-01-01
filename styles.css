@@ -139,3 +139,17 @@ dialog::backdrop { background: rgba(0,0,0,.45); } dialog h2 { margin: 0 0 8px; f
 
 @media (min-width: 700px) { #sheet { left: 12px; right: auto; width: 400px; } #top { right: auto; width: 400px; } #toast { right: auto; width: 400px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* navigation */
+.puck { width: 56px; height: 56px; pointer-events: none; } .puck svg { width: 56px; height: 56px; display: block; filter: drop-shadow(0 2px 4px rgba(0,0,0,.45)); }
+#turn { background: #124a35; color: #fff; border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; } #turn:empty { display: none; }
+#turn .main { display: flex; align-items: center; gap: 14px; padding: 12px 16px 12px 12px; min-height: 96px; } #turn .turn { width: 66px !important; height: 66px !important; color: #fff !important; stroke-width: 2.4; }
+#turn .main > div { flex: 1; min-width: 0; } #turn b { display: block; font-size: 36px; line-height: 1.05; font-variant-numeric: tabular-nums; } #turn .main span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 21px; line-height: 1.2; font-weight: 600; overflow-wrap: anywhere; }
+#turn .then { display: flex; align-items: center; gap: 8px; background: rgba(0,0,0,.25); padding: 6px 16px; font-weight: 600; } #turn .then .turn { width: 28px !important; height: 28px !important; } #turn .then span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#turn .lost { background: #8a4a00; padding: 8px 16px; font-weight: 600; }
+#hud { position: absolute; left: 10px; right: 10px; bottom: calc(var(--sheet, 100px) + 10px); display: none; align-items: flex-end; gap: 10px; pointer-events: none; transition: bottom .28s; } .nav #hud { display: flex; } .nav #toast { bottom: calc(var(--sheet, 100px) + 96px); }
+#hud .speed { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; } #hud .speed .sign { width: 48px; height: 58px; font-size: 25px; } #hud .speed b { display: block; font-size: 38px; line-height: 1; min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; } #hud .speed small { display: block; text-align: center; color: var(--soft); line-height: 1.1; } #hud .speed.over b { color: var(--red); }
+#hud .on { flex: 1; min-width: 0; text-align: center; } #hud .on span { display: inline-block; max-width: 100%; background: #1677e8; color: #fff; font-weight: 700; border-radius: 12px; padding: 6px 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: var(--shadow); } #hud .on span:empty { display: none; }
+#hud button { pointer-events: auto; min-height: 58px; border-radius: 16px; background: #0b66d0; color: #fff; font-weight: 700; padding: 0 16px; box-shadow: var(--shadow); display: flex; align-items: center; gap: 8px; } #hud button[hidden] { display: none; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .tile.end { background: #cf2a20; color: #fff; border-color: transparent; }
+@media (min-width: 700px) { #hud { right: auto; width: 392px; } }#turn .aim { display: grid; flex: none; }

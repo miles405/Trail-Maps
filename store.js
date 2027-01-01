@@ -71,7 +71,7 @@
     async fixes(sid) { return req(db.transaction('fixes').objectStore('fixes').index('sid').getAll(sid)); },
     dropSession(sid) { return tx(['sessions', 'fixes'], t => wipe(t, sid)); },
 
-    settings: Object.assign({ theme: 'auto', radius: 30, satellite: false, gps: false, lots: true, space: 'home', welcomed: false }, readLS()),
+    settings: Object.assign({ theme: 'auto', radius: 30, satellite: false, gps: false, lots: true, voice: true, alerts: true, space: 'home', welcomed: false }, readLS()),
     set(k, v) { this.settings[k] = v; try { localStorage.setItem(PRE + ':settings', JSON.stringify(this.settings)); } catch (e) { /* private mode */ } },
 
     async backup() {

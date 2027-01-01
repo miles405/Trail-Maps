@@ -1,7 +1,7 @@
 /* Trail Maps: keeps the app working offline. Only ever touches its own files. */
 importScripts('version.js');
 const PRE = 'trail-maps-nav-shell-', CACHE = PRE + self.TM.VERSION;
-const FILES = ['index.html', 'styles.css', 'version.js', 'geo.js', 'network.js', 'routes.js', 'lots.js', 'store.js', 'practice.js', 'map.js', 'app.js',
+const FILES = ['index.html', 'styles.css', 'version.js', 'geo.js', 'network.js', 'routes.js', 'lots.js', 'nav.js', 'store.js', 'practice.js', 'map.js', 'app.js',
   'maplibre-gl.js', 'maplibre-gl.css', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', e => e.waitUntil((async () => {

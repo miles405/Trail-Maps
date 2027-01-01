@@ -8,7 +8,7 @@
     x: 'M6 6l12 12M18 6L6 18', gear: 'M4 7h9M17 7h3M4 12h3M11 12h9M4 17h7M15 17h5M15 5v4M9 10v4M13 15v4', search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM16.5 16.5L21 21',
     next: 'M9 5l7 7-7 7', warn: 'M12 4L2.5 20h19zM12 10v5M12 17.6v.2', layers: 'M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5', me: 'M20.5 3.5L3 11l7.5 2.5L13 21z',
     ride: 'M4 18c5 0 3-6 8-6s3-6 8-6M4 18v.01M20 6v.01', cut: 'M6 4v16M18 4v16M6 12h12', draw: 'M4 20l1-5L16 4l4 4L9 19z', del: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', undo: 'M8 5L4 9l4 4M4 9h10a5 5 0 010 10h-4', redo: 'M16 5l4 4-4 4M20 9H10a5 5 0 000 10h4',
-    joint: 'M12 9a3 3 0 100 6 3 3 0 000-6zM12 3v6M12 15v6M3 12h6M15 12h6', move: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3', join: 'M5 5l7 7M19 5l-7 7M12 12v8M9 17l3 3 3-3', out: 'M12 15V3M8 7l4-4 4 4M5 13v7h14v-7', in: 'M12 3v12M8 11l4 4 4-4M5 13v7h14v-7', star: 'M12 4l2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.6-.8z', pin: 'M12 20c-1-5-5-6.5-5-10.5a5 5 0 0110 0c0 4-4 5.500-5 10.500zM12 9.500v.1', route: 'M5 20v-8a4 4 0 014-4h10M14 3l5 5-5 5', plus: 'M12 5v14M5 12h14', list: 'M9 6h11M9 12h11M9 18h11M4.5 6v.1M4.5 12v.1M4.5 18v.1', lot: 'M4 11l8-6 8 6M6.500 10v9h11v-9', phone: 'M7 3h10v18H7zM11 18h2'
+    joint: 'M12 9a3 3 0 100 6 3 3 0 000-6zM12 3v6M12 15v6M3 12h6M15 12h6', move: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3', join: 'M5 5l7 7M19 5l-7 7M12 12v8M9 17l3 3 3-3', out: 'M12 15V3M8 7l4-4 4 4M5 13v7h14v-7', in: 'M12 3v12M8 11l4 4 4-4M5 13v7h14v-7', star: 'M12 4l2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.6-.8z', pin: 'M12 20c-1-5-5-6.5-5-10.5a5 5 0 0110 0c0 4-4 5.500-5 10.500zM12 9.500v.1', route: 'M5 20v-8a4 4 0 014-4h10M14 3l5 5-5 5', plus: 'M12 5v14M5 12h14', list: 'M9 6h11M9 12h11M9 18h11M4.5 6v.1M4.5 12v.1M4.5 18v.1', lot: 'M4 11l8-6 8 6M6.500 10v9h11v-9', phone: 'M7 3h10v18H7zM11 18h2', sound: 'M4 9.500v5h3.500L12 18V6L7.500 9.500zM15.500 9a4 4 0 010 6M18 6.500a8 8 0 010 11', mute: 'M4 9.500v5h3.500L12 18V6L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5'
   };
   const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[n]}"/></svg>`;
   const S = { map: null, lay: null, sugg: [], isl: [], undo: [], redo: [], view: 'home', p: {}, rec: null, fix: null, follow: false, gpsMsg: '', q: '', sim: null, detent: 1, saveErr: false, update: null };
@@ -114,7 +114,8 @@
 
   function onFix(p) {
     const old = S.fix; S.fix = p; S.fixAt = Date.now();
-    M.me(p, (p.spd || 0) > 0.8); spotInfo();
+    if (S.nav) navFix(p); else M.me(p, (p.spd || 0) > 0.8);
+    spotInfo();
     if (S.view === 'route' && S.plan.from.kind === 'me' && (!S.plan.res || S.plan.res.wait || G.distLL(S.plan.base, [p.lng, p.lat]) > 12)) { const first = !S.plan.res || S.plan.res.wait; solve(); render(); drawRoute(first); }
     if (S.wantHere && !practice()) { if (S.view !== 'home' || Date.now() - S.wantHere > 30000) S.wantHere = 0; else if (p.acc <= 12 || (p.acc <= 30 && Date.now() - S.wantHere > 6000)) here(p); }
     if (S.follow) {
@@ -247,12 +248,12 @@
       owed += dt * s.rate;
       while (owed >= 1 && s.play) {
         owed--; if (!s.rider) simNew(); s.rider.mph = s.mph; s.rider.quality = s.quality; onFix(s.rider.step(1));
-        if (s.rider.done) { s.play = false; s.rider = null; top(); toast(S.rec && S.rec.on ? 'End of the trail. Tap Stop.' : 'End of the trail'); }
+        if (s.rider && s.rider.done) { s.play = false; s.rider = null; top(); if (s.ride !== 'route') toast(S.rec && S.rec.on ? 'End of the trail. Tap Stop.' : 'End of the trail'); }
       }
     }, 100);
   }
   function simNew() {
-    const s = S.sim, r = TM.practice.RIDES[s.ride], xy = s.reverse ? r.xy.slice().reverse() : r.xy;
+    const s = S.sim, mine = s.ride === 'route' && S.nav, r = TM.practice.RIDES[s.ride] || TM.practice.RIDES[8], xy = s.path = mine ? S.nav.route.line.map(TM.practice.F.to) : s.reverse ? r.xy.slice().reverse() : r.xy;
     s.rider = new TM.practice.Rider(xy, { mph: s.mph, quality: s.quality, start: Math.max(Date.now(), S.fix ? S.fix.t + 1000 : 0) });
   }
 
@@ -260,21 +261,21 @@
   function top() {
     let h = '';
     if (S.saveErr) h += `<div class="bar bad" role="alert"><span>Not saved! Your phone may be out of storage. Free up space before you go on.</span></div>`;
-    if (S.update && !S.rec) h += `<div class="bar"><span>An update is ready.</span><button class="btn go" data-act="update">Update</button></div>`;
+    if (S.update && !S.rec && !S.nav) h += `<div class="bar"><span>An update is ready.</span><button class="btn go" data-act="update">Update</button></div>`;
     if (S.sim) {
       const s = S.sim, r = TM.practice.RIDES;
-      h += `<div class="sim"><div class="row1"><b>Practice map</b><button data-act="sim-open">${s.open ? 'Hide' : 'Rider'}</button><button class="${s.play ? 'on' : ''}" data-act="sim-play">${s.play ? 'Pause' : 'Play'}</button></div>` +
-        (s.open ? `<div class="more"><div><select data-sim="ride" aria-label="Trail to ride">${r.map((x, i) => `<option value="${i}" ${i === s.ride ? 'selected' : ''}>${x.name} (${x.what})</option>`).join('')}</select><button data-act="sim-rev" class="${s.reverse ? 'on' : ''}" aria-pressed="${s.reverse}">Backward</button></div>
+      h += `<div class="sim"><div class="row1"><b>Practice${S.nav ? '' : ' map'}</b>${S.nav ? '<button data-act="sim-miss">Miss turn</button>' : ''}<button data-act="sim-open">${s.open ? 'Hide' : 'Rider'}</button><button class="${s.play ? 'on' : ''}" data-act="sim-play">${s.play ? 'Pause' : 'Play'}</button></div>` +
+        (s.open ? `<div class="more"><div><select data-sim="ride" aria-label="Trail to ride">${S.nav ? `<option value="route" ${s.ride === 'route' ? 'selected' : ''}>Follow the directions</option>` : ''}${r.map((x, i) => `<option value="${i}" ${i === s.ride ? 'selected' : ''}>${x.name} (${x.what})</option>`).join('')}</select><button data-act="sim-rev" class="${s.reverse ? 'on' : ''}" aria-pressed="${s.reverse}">Backward</button></div>
         <div><span id="sim-mph">${s.mph} mph</span><input type="range" min="4" max="30" value="${s.mph}" data-sim="mph" aria-label="Rider speed"></div>
         <div><select data-sim="quality" aria-label="GPS quality">${[['good', 'Good GPS'], ['normal', 'Normal GPS'], ['poor', 'Poor GPS']].map(q => `<option value="${q[0]}" ${q[0] === s.quality ? 'selected' : ''}>${q[1]}</option>`).join('')}</select><select data-sim="rate" aria-label="Time speed">${[[1, 'Real time'], [4, '4 times faster'], [10, '10 times faster']].map(q => `<option value="${q[0]}" ${q[0] === s.rate ? 'selected' : ''}>${q[1]}</option>`).join('')}</select></div></div>` : '') + '</div>';
     }
-    $('#top').innerHTML = h; layoutTop();
+    if (S.nav) h += '<div id="turn"></div>'; $('#top').innerHTML = h; if (S.nav) navPaint(); layoutTop();
   }
   const layoutTop = () => { const b = $('#top').getBoundingClientRect(); document.documentElement.style.setProperty('--topbar', (b.height ? b.height + 4 : 0) + 'px'); };
   function buttons() {
-    const b = M.gl ? M.gl.getBearing() : 0;
+    const b = M.gl && !S.nav ? M.gl.getBearing() : 0, me = S.nav ? !S.nav.free : S.follow;
     $('#btns').innerHTML = (practice() ? '' : `<button data-act="layers" class="${st.settings.satellite ? 'on' : ''}" aria-pressed="${st.settings.satellite}" aria-label="Satellite view">${ic('layers')}</button>`) +
-      `<button data-act="me" class="${S.follow ? 'on' : ''}" aria-pressed="${S.follow}" aria-label="Follow my location">${ic('me')}</button>` + (S.map.lots.length ? `<button data-act="lotview" class="${st.settings.lots ? 'on' : ''}" aria-pressed="${st.settings.lots}" aria-label="Show lots">${ic('lot')}</button>` : '') +
+      `<button data-act="me" class="${me ? 'on' : ''}" aria-pressed="${me}" aria-label="Follow my location">${ic('me')}</button>` + (S.map.lots.length ? `<button data-act="lotview" class="${st.settings.lots ? 'on' : ''}" aria-pressed="${st.settings.lots}" aria-label="Show lots">${ic('lot')}</button>` : '') +
       `<button data-act="north" class="compass" aria-label="Turn map north up" ${Math.abs(b) < 1 ? 'style="display:none"' : ''}><svg class="i" viewBox="0 0 24 24" style="transform:rotate(${-b}deg)"><path d="M12 3l4 9H8z" fill="#d93a2b" stroke="none"/><path d="M12 21l4-9H8z" fill="currentColor" stroke="none" opacity=".5"/></svg></button>`;
   }
 
@@ -502,9 +503,11 @@
       <div class="field"><span>Look for junctions within</span>${seg('radius', s.radius, [[15, '15 ft'], [20, '20 ft'], [30, '30 ft'], [45, '45 ft']])}<p class="soft small">Go lower if it asks about trails that don't connect. Go higher if it misses real junctions.</p></div>
       ${n ? `<button class="btn wide" data-act="reask">Ask again about ${n} ${n === 1 ? 'spot' : 'spots'} I said no to</button>` : ''}
       <div class="field"><span>Pretend lots</span>${S.map.lots.length ? seg('lots', s.lots, [['true', 'Show'], ['false', 'Hide']]) : ''}<button class="btn wide" data-act="mklots" ${S.map.trails.length ? '' : 'disabled'}>${S.map.lots.length ? 'Shuffle for a new set' : 'Make lots along my trails'}</button><p class="soft small">Made-up lots with made-up addresses, just for fun. They aren't property lines. The house button on the map shows or hides them.</p></div>
+      <div class="field"><span>Voice directions</span>${seg('voice', s.voice, [['true', 'On'], ['false', 'Off']])}<button class="btn wide" data-act="trysay">${ic('sound')} Try the voice</button><p class="soft small">${TM.voice.works ? 'If you hear nothing, turn up the volume and turn off silent mode.' : 'This device has no built-in voice. Directions still show on the screen.'}</p></div>
+      <div class="field"><span>Speed alerts</span>${seg('alerts', s.alerts, [['true', 'On'], ['false', 'Off']])}<p class="soft small">While navigating, tells you when you're more than 4 mph over the limit, or 5 mph under it on a clear stretch. Ride slower any time you need to.</p></div>
       <div class="field"><span>Appearance</span>${seg('theme', s.theme, [['auto', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']])}</div>
       <div class="field"><span>Practice map</span><p class="soft small">Made-up trails and a pretend rider, so you can try things indoors. It's kept separate from your real map.</p>${practice() ? `<button class="btn go wide" data-act="practice">Go back to my real map</button><button class="btn wide" data-act="reset">Reset the practice map</button>` : `<button class="btn wide" data-act="practice">Open the practice map</button>`}</div>
-      <div class="field"><span>App version ${TM.VERSION}</span><button class="btn wide" data-act="check">Check for updates</button><p class="soft small">Trails, landmarks, lots and routes. Turn-by-turn navigation comes in the next version.</p></div>`;
+      <div class="field"><span>App version ${TM.VERSION}</span><button class="btn wide" data-act="check">Check for updates</button><p class="soft small">Trails, landmarks, lots, routes and turn-by-turn navigation.</p></div>`;
     }
   };
 
@@ -677,6 +680,7 @@
       if (r.wait) h += `<p class="warn">${ic('me')}<span>${practice() ? 'Press Play on the pretend rider to set your location, or tap My location above to start somewhere else.' : esc(S.gpsMsg || 'Finding you…') + ' You can also tap My location above to start somewhere else.'}</span></p>`;
       else if (r.why) h += `<p class="warn">${ic('warn')}<span>${r.here ? '' : `<b>Can't get to ${esc(p.names[r.at])}.</b> `}${esc(r.why)}</span></p>${r.canClose ? `<button class="btn wide" data-act="close">Get me as close as possible, ${D(r.gap)} away</button>` : ''}`;
       else {
+        h += p.from.kind === 'me' ? `<button class="btn go wide" data-act="navstart">${ic('me')} Start</button>` : `<button class="btn wide" data-act="fromme">${ic('me')} Start from where I am instead</button>`;
         h += r.routes.map((x, i) => `<button class="rt" data-act="sel" data-i="${i}" aria-pressed="${i === p.sel}"><span class="t">${mins(x.time)}</span><span class="d"><b>${x.labels.map((l, k) => k ? l.toLowerCase() : l).join(', ')}</b><br>${D(x.length)}, ${turnsOf(x.turns)}, arrive ${clock(x.time)}</span></button>`).join('');
         const a = r.ends[0], off = [];
         if (a.gap > TM.route.ON) off.push(`The route starts on the trail, ${D(a.gap)} from ${p.from.kind === 'me' ? 'you' : esc(p.names[0])}.`);
@@ -713,7 +717,124 @@
     p.close = false; p.sig = null; p.sel = 0; if (!p.to) show('pick', { slot: 'to' }); else show('route');
   }
 
-  /* ---------- finger drawing ---------- */
+  /* ---------- navigation ---------- */
+  const placeInfo = r => { const e = r.ends.slice(1); return { gaps: e.map(x => x.gap), from: e.map(x => x.from) }; };
+  const short = m => { const ft = m / G.FT; if (ft < 15) return 'Now'; if (ft >= 1000) return D(m); const k = ft < 100 ? 10 : 50; return Math.round(ft / k) * k + ' ft'; };
+  const say = (t, o) => { return st.settings.voice ? TM.voice.say(t, o) : null; };
+  function startNav() {
+    const p = S.plan, r = p && p.res && p.res.routes; if (!r || S.rec || p.from.kind !== 'me') return;
+    const route = r[p.sel], left = p.stops.concat(p.to), names = p.names.slice(1), heading = S.fix && S.fix.hdg != null && S.fix.spd > 1 ? (90 - S.fix.hdg) * Math.PI / 180 : null;
+    const run = TM.nav.create(route, { names, ...placeInfo(p.res) });
+    S.nav = { run, route, left, names, label: route.labels[0], free: false, hold: false, s: null, m: 0, at: 0, brg: null, zoom: null, last: null, dist: 0, t0: null, tried: -1e12, away: false, turned: -1e12, goal: p.res.ends[p.res.ends.length - 1].from };
+    S.follow = false; S.fz = null; $('#toast').className = ''; document.documentElement.classList.add('nav'); keepAwake(true); gpsOn(); M.me(null);
+    if (practice()) { const s = S.sim; S.nav.sim = { ride: s.ride, rate: s.rate }; s.ride = 'route'; s.rate = 1; s.open = false; s.rider = null; simNew(); s.play = true; }
+    say(run.start(heading) ? 'Turn around when you can.' : route.steps[0].text + '.');
+    show('nav'); top(); buttons(); if (S.fix) navFix(S.fix); requestAnimationFrame(navLoop);
+  }
+  function stopNav() {
+    const n = S.nav; if (!n) return; S.nav = null; document.documentElement.classList.remove('nav'); keepAwake(false); M.puck(null); M.turn(null); M.routes(null); clearMks(); $('#hud').innerHTML = '';
+    if (n.sim && S.sim) { S.sim.play = false; S.sim.rider = null; S.sim.ride = n.sim.ride; S.sim.rate = n.sim.rate; }
+    M.flat(); if (S.fix) M.me(S.fix, false); top(); buttons();
+  }
+  function navFix(p) {
+    const n = S.nav; if (!n || n.done) return; const s = n.s = n.run.update(p); n.at = performance.now(); if (n.t0 == null) n.t0 = p.t; n.t1 = p.t;
+    const q = [p.lng, p.lat]; if (!n.last) n.last = q; else if (p.acc <= 25) { const d = G.distLL(n.last, q); if (d > 5 && d < 80) { n.dist += d; n.last = q; } else if (d >= 80) n.last = q; }
+    s.say.forEach(x => { if ((!x.speed || st.settings.alerts) && say(x.text, x) === false) n.run.missed(x.speed); });
+    if (s.stopped != null) { n.left.shift(); toast('Stop reached'); navMarks(); }
+    if (s.arrived) { arrived(); return; }
+    if (s.on && !s.need) n.away = false;
+    if (s.need && p.t - n.tried > (n.away ? 5000 : 3000)) { n.tried = p.t; reroute(p, s); if (n.done) return; }
+    navPaint();
+  }
+  function reroute(p, s) {
+    const n = S.nav, list = [{ pos: [p.lng, p.lat], name: 'My location' }].concat(n.left.map(x => resolve(x))); if (list.some(x => !x)) return;
+    const res = TM.route.plan(S.map, S.lay, list, { avoid: S.plan.avoid, close: S.plan.close, heading: s.dir });
+    if (res.here) { if (res.at === list.length - 1) { say(`You've arrived at ${list[res.at].name}.`, { cut: true }); arrived(); } else { n.left.splice(res.at - 1, 1); reroute(p, s); } return; }
+    const lost = !res.routes || res.startGap > 25;
+    if (lost) { if (!n.away) say(res.routes || !res.why ? 'Head back to the trail.' : "I can't find a way from here. Head back to the route.", { cut: true }); n.away = true; return; }
+    const route = res.routes.find(r => r.labels.includes(n.label)) || res.routes[0], names = list.slice(1).map(x => x.name), was = s.joined;
+    n.run = TM.nav.create(route, { names, ...placeInfo(res), carry: n.run }); n.route = route; n.names = names; n.away = false; n.reroutes = (n.reroutes || 0) + 1;
+    const z = n.s = n.run.update(p); n.m = z.m; simReroute();
+    if (was) {
+      if (n.run.start(s.dir)) { if (p.t - n.turned > 15000) { say((s.need === 'off' ? 'Rerouting. ' : '') + 'Turn around when you can.', { cut: true }); n.turned = p.t; } }
+      else { const a = z.step; say(`Rerouting. ${a.type === 'arrive' || a.type === 'stop' ? 'Continue on ' + trail(z.trail).name : `In ${TM.nav.spoken(z.dist)}, ${a.text[0].toLowerCase()}${a.text.slice(1)}`}.`, { cut: true }); }
+    }
+    navMarks();
+  }
+  function arrived() {
+    const n = S.nav; n.done = true; const secs = Math.max(1, (n.t1 - n.t0) / 1000), info = { name: n.names[n.names.length - 1], secs, dist: n.dist, mph: n.dist / secs / G.MPH, gap: n.run.halts.length ? S.plan.res && G.distLL(n.run.at(n.run.L), n.goal) : 0 };
+    stopNav(); S.plan = null; show('arrived', info); M.marker && (mks = [M.marker(n.goal, 'end', 'B')]); M.go(n.goal, 18);
+  }
+  function navMarks() { const n = S.nav; clearMks(); n.left.forEach((x, i) => { const a = resolve(x), pos = a && (a.pos || n.run.at(n.run.halts[Math.min(i, n.run.halts.length - 1)].m)); if (pos) mks.push(M.marker(pos, i === n.left.length - 1 ? 'end' : 'mid', i === n.left.length - 1 ? 'B' : String(i + 1))); }); }
+  function navPaint() {
+    const n = S.nav; if (!n || n.done || !n.s) return; const s = n.s, e = id => document.getElementById(id), T = trail(s.trail), old = !practice() && Date.now() - S.fixAt > 6000;
+    let h; const nextTrail = s.step.trail && trail(s.step.trail), endName = n.names[s.step.stop] || '';
+    if (n.away || !s.joined || !s.on && s.d > 30) { const me = [S.fix.lng, S.fix.lat], v = G.frame(me).to(n.run.at(s.m)), way = 90 - Math.atan2(v[1], v[0]) * 180 / Math.PI - (s.dir != null ? 90 - s.dir * 180 / Math.PI : n.brg || 0); h = `<div class="main"><i class="aim" style="transform:rotate(${Math.round(way)}deg)">${turnIcon('straight')}</i><div><b>${short(s.d)}</b><span>${n.away || s.joined ? 'Head back to the trail' : 'Go to ' + esc(T.name)}</span></div></div>`; }
+    else if (s.opp) h = `<div class="main">${turnIcon('uturn')}<div><b>Turn around</b><span>${esc(T.name)}</span></div></div>`;
+    else {
+      const w = { straight: 'Continue onto ', uturn: 'Turn around on ' }[s.step.type] || '', halt = !w && !nextTrail;
+      h = `<div class="main">${turnIcon(s.step.type)}<div><b>${short(s.dist)}</b><span>${esc(halt ? endName : w + nextTrail.name)}</span></div></div>`;
+      if (s.after && s.after.m - s.step.m < 60) h += `<div class="then"><span>Then</span>${turnIcon(s.after.type)}<span>${esc(s.after.trail ? trail(s.after.trail).name : n.names[s.after.stop] || '')}</span></div>`;
+    }
+    if (old) h += `<div class="lost">${watch === null ? esc(S.gpsMsg || 'Location is off') : 'Waiting for GPS…'}</div>`;
+    const t = e('turn'); if (t && t.innerHTML !== h) { const was = t.offsetHeight; t.innerHTML = h; if (t.offsetHeight !== was) layoutTop(); }
+    const u = $('#hud'); if (!u.firstChild) u.innerHTML = `<div class="speed" id="n-sp"><i class="sign" id="n-lim"></i><div><b id="n-mph"></b><small>mph</small></div></div><div class="on"><span id="n-on"></span></div><button data-act="recenter" id="n-re" hidden>${ic('me')} Recenter</button>`;
+    e('n-lim').textContent = s.limit; e('n-mph').textContent = old ? '--' : Math.round(s.mph); e('n-sp').classList.toggle('over', s.over && s.on && !old); e('n-on').textContent = s.on && s.joined && !n.free ? T.name : ''; e('n-re').hidden = !n.free;
+    if (e('n-arr')) { e('n-arr').textContent = clock(s.time).replace(/\s?[AP]M/i, ''); e('n-left').textContent = mins(s.time).split(' ')[0]; e('n-unit').textContent = s.time >= 3600 ? 'hr' : s.time < 60 ? 'sec' : 'min'; if (s.time >= 3600) e('n-left').textContent = Math.floor(s.time / 3600) + ':' + String(Math.floor(s.time % 3600 / 60)).padStart(2, '0'); const d = D(s.left).split(' '); e('n-dist').textContent = d[0]; e('n-du').textContent = d[1] === 'mi' ? 'miles' : 'feet'; }
+    M.routes([{ line: n.run.cut(Math.min(n.m, s.m) - 2, n.run.L) }], 0, !s.on ? [[[S.fix.lng, S.fix.lat], n.run.at(s.m)]] : null);
+    const k = s.step, bend = s.on && /left|right|uturn/.test(k.type) && s.dist < 150; M.turn(bend ? n.run.cut(k.m - 12, k.m + 16) : null); n.pad = M.navPad();
+  }
+  setInterval(() => { if (S.nav && S.nav.s && !practice() && Date.now() - S.fixAt > 6000) navPaint(); }, 1000);
+  // Glides the arrow and the view between GPS points, about 30 times a second
+  function navLoop(now) {
+    const n = S.nav; if (!n || n.done) return; requestAnimationFrame(navLoop); if (n.frame && now - n.frame < 30) return; const dt = Math.min(0.2, n.frame ? (now - n.frame) / 1000 : 0.03); n.frame = now; const s = n.s; if (!s) return;
+    const age = Math.min(1.5, Math.max(0, now - n.at) / 1000 * (S.sim ? S.sim.rate : 1)), ease = (k) => 1 - Math.exp(-dt * k); let to, dir;
+    if (s.on && s.joined) {
+      const goal = Math.max(0, Math.min(n.run.L, s.m + (s.opp ? -1 : 1) * s.v * age)); n.m = Math.abs(goal - n.m) > 60 ? goal : n.m + (goal - n.m) * ease(5); to = n.run.at(n.m); dir = n.run.dir(n.m) + (s.opp ? Math.PI : 0);
+    } else { to = [S.fix.lng, S.fix.lat]; dir = s.dir != null ? s.dir : n.dir == null ? n.run.dir(s.m) : n.dir; n.m = s.m; }
+    n.dir = dir; const x = n.pos; n.pos = !x || G.distLL(x, to) > 80 ? to : [x[0] + (to[0] - x[0]) * ease(9), x[1] + (to[1] - x[1]) * ease(9)];
+    const deg = 90 - dir * 180 / Math.PI, turn = a => ((a % 360) + 540) % 360 - 180; n.brg = n.brg == null ? deg : n.brg + turn(deg - n.brg) * ease(3);
+    const z = 18.7 - Math.min(1, s.v / 12.5) * 1.3 + (s.dist < 50 ? 0.35 : 0); n.zoom = n.zoom == null ? z : n.zoom + (z - n.zoom) * ease(1);
+    M.puck(n.pos, n.brg); if (!n.free && !n.hold && n.pad) M.drive(n.pos, n.brg, n.zoom, n.pad);
+  }
+  function navFree() { const n = S.nav; if (n && !n.free) { n.free = true; buttons(); navPaint(); } }
+  function navTouch() { // Moving the map yourself lets go of the follow view until you tap Recenter
+    const c = M.gl.getCanvasContainer(), up = () => { if (S.nav) S.nav.hold = false; };
+    c.addEventListener('pointerdown', () => { if (S.nav) S.nav.hold = true; }); addEventListener('pointerup', up); addEventListener('pointercancel', up); c.addEventListener('wheel', navFree, { passive: true });
+    for (const k of ['dragstart', 'zoomstart', 'rotatestart']) M.gl.on(k, e => { if (e.originalEvent) navFree(); });
+  }
+  V.nav = {
+    enter() { navMarks(); navPaint(); }, after: () => navPaint(),
+    html: () => `<div class="stats nv"><div><b id="n-arr">--</b><span>arrival</span></div><div><b id="n-left">--</b><span id="n-unit">min</span></div><div><b id="n-dist">--</b><span id="n-du">miles</span></div></div>
+      <div class="grid4"><button class="tile" data-act="overview">${ic('route')}Overview</button><button class="tile" data-act="navlist">${ic('list')}Steps</button><button class="tile" data-act="mute" aria-pressed="${!st.settings.voice}">${ic(st.settings.voice ? 'sound' : 'mute')}${st.settings.voice ? 'Sound on' : 'Muted'}</button><button class="tile end" data-act="navend">${ic('x')}End</button></div>`
+  };
+  V.navlist = {
+    html() {
+      const n = S.nav, k = n.run.nx, a = n.run.steps.slice(k);
+      return head('Coming up', 'tonav') + `<div class="list">${a.map((s, i) => { const b = a[i + 1], go = b && b.m - s.m; return `<div class="item">${turnIcon(s.type)}<span><b>${esc(s.text || (s.type === 'arrive' ? 'Arrive at ' : 'Stop at ') + n.names[s.stop])}</b>${go > 0.5 ? `<small>Go ${D(go)}</small>` : ''}</span></div>`; }).join('')}</div>`;
+    }
+  };
+  V.arrived = {
+    leave: () => clearMks(),
+    html: () => head("You've arrived") + `<p class="addr">${esc(S.p.name)}</p>${S.p.gap > TM.route.ON ? `<p class="soft">It's ${D(S.p.gap)} off the trail, at the red marker.</p>` : ''}<div class="stats"><div><b>${mins(S.p.secs).split(' ')[0]}</b><span>${mins(S.p.secs).split(' ').slice(1).join(' ')}</span></div><div><b>${D(S.p.dist).split(' ')[0]}</b><span>${/mi$/.test(D(S.p.dist)) ? 'miles' : 'feet'}</span></div><div><b>${Math.round(S.p.mph)}</b><span>mph average</span></div></div><button class="btn go wide" data-act="home">Done</button>`
+  };
+  // Practice only: keep the pretend rider on the new route, or send it the wrong way on purpose
+  function simReroute() {
+    const s = S.sim; if (!s || s.ride !== 'route' || !s.rider) return; const F = TM.practice.F, was = s.rider, c0 = G.cum(s.path), here = G.at(s.path, c0, was.m), xy = S.nav.route.line.map(F.to), c = G.cum(xy); if (c[c.length - 1] < 1) return;
+    const k = G.project(xy, c, here, (i, m) => m < 60) || { m: 0 }; s.path = G.slice(xy, c, k.m, c[c.length - 1]); const r = s.rider = new TM.practice.Rider(s.path, { mph: s.mph, quality: s.quality, start: was.t }); r.v = was.v;
+  }
+  function simMiss() {
+    const n = S.nav, s = S.sim; if (!n || s.ride !== 'route' || !s.rider) return; const g = TM.route.graph(S.map, S.lay, new Set()), F = TM.practice.F, U = n.route.used, here = n.run.steps;
+    for (let i = n.run.nx; i < here.length; i++) {
+      const t = here[i], k = U.findIndex((u, j) => j && u.i0 === t.i); if (k < 1 || t.type === 'uturn') continue;
+      const a = U[k - 1], b = U[k], e = g.E.find(x => x.p === a.p && x.dir === a.dir); if (!e) continue; const q = (g.out[e.b] || []).filter(x => x.p !== b.p && x.p !== a.p).sort((x, y) => y.len - x.len)[0]; if (!q) continue;
+      const P = g.P[q.p], extra = (q.dir > 0 ? P.p.line : P.p.line.slice().reverse()).map(F.to), xy = n.route.line.map(F.to), c = G.cum(xy), hereXY = G.at(s.path, G.cum(s.path), s.rider.m), m = G.project(xy, c, hereXY, (j, v) => Math.abs(v - n.s.m) < 40); if (!m || m.m > t.m - 3) continue;
+      const was = s.rider; s.path = G.slice(xy, c, m.m, t.m).concat(extra); s.rider = new TM.practice.Rider(s.path, { mph: s.mph, quality: s.quality, start: was.t }); s.rider.v = was.v; toast(`The rider will miss the turn onto ${trail(b.trail).name}`); return;
+    }
+    toast('There is no wrong way to go from here');
+  }
+
+
   let ink = null, fingers = new Set();
   function drawing(on) { ink = on ? [] : null; fingers.clear(); if (on) M.gl.dragPan.disable(); else M.gl.dragPan.enable(); }
   function inkEvents() {
@@ -819,6 +940,7 @@
       else if (S.view === 'trail') { const t = trail(S.p.id); if (k === 'open' && String(t.open) !== v) commit(patchTrail(t.id, { open: v === 'true' }), t.name + (v === 'true' ? ' opened' : ' closed')); if (k === 'dir' && (v === 'both') !== (t.dir === 'both')) commit(patchTrail(t.id, { dir: v === 'both' ? 'both' : 'forward' }), t.name + (v === 'both' ? ' is two-way' : ' is one-way')); }
       else if (k === 'radius') { st.set('radius', +v); recompute(); toast(S.sugg.length + (S.sugg.length === 1 ? ' junction' : ' junctions') + ' to check'); }
       else if (k === 'lots') showLots(v === 'true');
+      else if (k === 'voice' || k === 'alerts') { st.set(k, v === 'true'); if (k === 'voice' && v !== 'true') TM.voice.stop(); }
       else if (k === 'theme') { st.set('theme', v); theme(); }
       render();
     },
@@ -872,15 +994,23 @@
       }
       st.set('satellite', !st.settings.satellite); theme(); buttons();
     },
+    navstart: startNav, navend() { TM.voice.stop(); stopNav(); show('route'); }, navlist: () => show('navlist'), tonav: () => show('nav'),
+    fromme() { S.plan.from = { kind: 'me' }; S.plan.sig = null; show('route'); },
+    overview() { const n = S.nav; navFree(); M.flat(); M.fit([n.run.cut(n.m, n.run.L)], 18.5); },
+    recenter() { const n = S.nav; n.free = false; n.hold = false; n.zoom = null; navPaint(); buttons(); },
+    mute() { const on = !st.settings.voice; st.set('voice', on); if (on) say('Sound on.'); else TM.voice.stop(); render(); },
+    trysay() { TM.voice.say('In 200 feet, turn left. This is how directions will sound.', { cut: true }); },
+    'sim-miss': simMiss,
     me() {
+      if (S.nav) { if (S.nav.free) A.recenter(); return; }
       if (S.follow) { S.follow = false; buttons(); return; }
       if (practice() && !S.fix) { toast('Press Play to start the pretend rider'); return; }
       S.follow = true; S.firstFollow = true; gpsOn(); if (S.fix) { S.firstFollow = false; M.go([S.fix.lng, S.fix.lat], Math.max(17.5, M.gl.getZoom())); } else toast('Finding you…'); buttons();
     },
     north: () => M.gl.easeTo({ bearing: 0, pitch: 0 }),
     'sim-open'() { S.sim.open = !S.sim.open; top(); }, 'sim-rev'() { S.sim.reverse = !S.sim.reverse; S.sim.rider = null; top(); },
-    'sim-play'() { const s = S.sim; s.play = !s.play; if (s.play && !s.rider) { simNew(); if (!S.rec) { S.follow = true; S.firstFollow = true; } onFix(s.rider.fix(1)); s.rider.t += 1000; } if (s.play) s.open = false; top(); buttons(); },
-    update() { if (S.rec) return; wantReload = true; S.update.postMessage('update-now'); },
+    'sim-play'() { const s = S.sim; s.play = !s.play; if (s.play && !s.rider) { simNew(); if (!S.rec && !S.nav) { S.follow = true; S.firstFollow = true; } onFix(s.rider.fix(1)); s.rider.t += 1000; } if (s.play) s.open = false; top(); buttons(); },
+    update() { if (S.rec || S.nav) return; wantReload = true; S.update.postMessage('update-now'); },
     async check() {
       if (!reg) { toast('Updates need the installed app'); return; }
       if (!navigator.onLine) { toast('Connect to the internet to check'); return; }
@@ -908,7 +1038,8 @@
     if (t.id === 'lot-name') { const l = lot(S.p.id), v = t.value.trim(); if (l && v !== l.name) { commit({ lots: S.map.lots.map(x => x.id === l.id ? { ...x, name: v } : x) }, v ? 'Named ' + v : 'Name removed'); render(); } }
     if (t.id === 't-name') { const r = trail(S.p.id), v = t.value.trim(); if (v && r && v !== r.name) commit(patchTrail(r.id, { name: v }), 'Renamed to ' + v); if (S.view === 'trail') render(); }
     if (t.dataset.m) { const p = S.p, on = t.checked, id = t.dataset.m.split('@')[0]; p.on[on ? 'add' : 'delete'](t.dataset.m); p.add = p.add || new Set(); p.off = p.off || new Set(); p.add[on ? 'add' : 'delete'](id); p.off[on ? 'delete' : 'add'](id); M.pick(membersLines(p.list.filter(m => p.on.has(mkey(m))))); render(); }
-    if (k === 'ride') { S.sim.ride = +t.value; S.sim.rider = null; S.sim.mph = TM.practice.RIDES[S.sim.ride].limit; top(); }
+    if (k === 'ride' && t.value === 'route') { S.sim.ride = 'route'; S.sim.rider = null; if (S.nav) { S.sim.path = null; } top(); }
+    else if (k === 'ride') { S.sim.ride = +t.value; S.sim.rider = null; S.sim.mph = TM.practice.RIDES[S.sim.ride].limit; top(); }
     if (k === 'quality') S.sim.quality = t.value; if (k === 'rate') S.sim.rate = +t.value;
     if (t.id === 'file') { const f = t.files[0]; t.value = ''; if (f) importFile(f); }
     if (t.id === 'photo') { const f = t.files[0]; t.value = ''; if (f) takePhoto(f); }
@@ -916,7 +1047,7 @@
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input[type=text]')) e.target.blur(); });
 
   function mapTap(e) {
-    if (S.held) { S.held = false; return; } if (S.rec || ink) return;
+    if (S.held) { S.held = false; return; } if (S.rec || ink || S.nav) return;
     if (S.view === 'place') { if (!S.p.id) { S.p.pos = [e.lngLat.lng, e.lngLat.lat]; mks[0].setLngLat(S.p.pos); V.place.near(); render(); } return; }
     if (S.view === 'lmmove') { S.p.pos = S.spot = [e.lngLat.lng, e.lngLat.lat]; mks[0].setLngLat(S.spot); spotInfo(); return; }
     if (['trim', 'lmedit', 'steps', 'avoid'].includes(S.view)) return;
@@ -981,7 +1112,7 @@
     await M.init('map'); theme(); recompute(); buttons(); render();
     if (S.map.trails.length) M.fit(S.map.trails.map(t => t.line), 18, true);
     M.gl.on('click', mapTap); M.gl.on('dragstart', () => { if (S.follow) { S.follow = false; buttons(); } });
-    M.gl.on('zoomstart', e => { if (e.originalEvent) S.fz = null; }); M.gl.on('rotate', buttons); inkEvents(); holdEvents();
+    M.gl.on('zoomstart', e => { if (e.originalEvent) S.fz = null; }); M.gl.on('rotate', () => { if (!S.nav) buttons(); }); navTouch(); inkEvents(); holdEvents();
     st.tidy(S.map).catch(e => console.error(e));
     const busy = await recover();
     if (!busy && st.settings.gps && !practice()) { if (!S.map.trails.length) { S.follow = true; S.firstFollow = true; } gpsOn(); buttons(); }
