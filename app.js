@@ -5,6 +5,7 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const PATHS = {
+    loop: 'M17 4l3 3-3 3M20 7H9a5 5 0 00-5 5M7 20l-3-3 3-3M4 17h11a5 5 0 005-5', bag: 'M5 8h14l1 12H4zM8.500 11V7.500a3.500 3.500 0 017 0V11',
     x: 'M6 6l12 12M18 6L6 18', gear: 'M4 7h9M17 7h3M4 12h3M11 12h9M4 17h7M15 17h5M15 5v4M9 10v4M13 15v4', search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM16.5 16.5L21 21',
     next: 'M9 5l7 7-7 7', warn: 'M12 4L2.5 20h19zM12 10v5M12 17.6v.2', layers: 'M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5', me: 'M20.5 3.5L3 11l7.5 2.5L13 21z',
     ride: 'M4 18c5 0 3-6 8-6s3-6 8-6M4 18v.01M20 6v.01', cut: 'M6 4v16M18 4v16M6 12h12', draw: 'M4 20l1-5L16 4l4 4L9 19z', del: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', undo: 'M8 5L4 9l4 4M4 9h10a5 5 0 010 10h-4', redo: 'M16 5l4 4-4 4M20 9H10a5 5 0 000 10h4',
@@ -45,8 +46,8 @@
   function swap(from, to, word, back) {
     const u = from.pop(); if (!u) return;
     to.push({ map: S.map, label: u.label, all: u.all });
-    // Pins, favorites and recents aren't edits, so undo leaves them as they are now
-    S.map = u.all ? u.map : { ...u.map, pin: S.map.pin, favs: S.map.favs, recents: S.map.recents }; lastKey = null; recompute(); persist();
+    // Pins, favorites, recents and points aren't edits, so undo leaves them as they are now
+    S.map = u.all ? u.map : { ...u.map, pin: S.map.pin, favs: S.map.favs, recents: S.map.recents, game: S.map.game }; lastKey = null; recompute(); persist();
     toast(word + (u.label ? ': ' + u.label : ''), ...back);
     if ((S.p.id && !trail(S.p.id) && !joint(S.p.id) && !lm(S.p.id) && !lot(S.p.id)) || (S.view === 'pin' && !S.map.pin) || !['home', 'trail', 'joint', 'settings', 'lm', 'pin', 'lot'].includes(S.view)) show('home'); else render();
   }
@@ -117,6 +118,7 @@
     if (S.nav) navFix(p); else M.me(p, (p.spd || 0) > 0.8);
     spotInfo();
     if (S.view === 'route' && S.plan.from.kind === 'me' && (!S.plan.res || S.plan.res.wait || G.distLL(S.plan.base, [p.lng, p.lat]) > 12)) { const first = !S.plan.res || S.plan.res.wait; solve(); render(); drawRoute(first); }
+    if (S.view === 'free' || S.view === 'dash') funFix(p);
     if (S.wantHere && !practice()) { if (S.view !== 'home' || Date.now() - S.wantHere > 30000) S.wantHere = 0; else if (p.acc <= 12 || (p.acc <= 30 && Date.now() - S.wantHere > 6000)) here(p); }
     if (S.follow) {
       if (!old || S.firstFollow) { S.firstFollow = false; S.fz = Math.max(M.gl.getZoom(), 17.5); M.go([p.lng, p.lat], S.fz); }
@@ -343,6 +345,7 @@
           .concat(seenLots().filter(l => (l.name + ' ' + addr(l)).toLowerCase().includes(q)).sort((a, b) => a.num - b.num)).slice(0, 60);
         return h + (hit.length ? list(hit.map(x => row({ id: x.id }))) : `<p class="soft">Nothing called "${esc(S.q)}".</p>`);
       }
+      if (T.length) h += `<div class="grid2"><button class="tile" data-act="free">${ic('loop')}Free ride</button><button class="tile" data-act="dash">${ic('bag')}Deliveries</button></div>`;
       h += `<button class="btn rec wide" data-act="rec">${ic('ride')} Record a trail</button><button class="btn wide" data-act="here">${ic('star')} Add landmark where I am</button>`;
       if (S.map.pin) h += `<div class="list row"><button class="item" data-act="pinopen"><i class="lmi" style="background:#d92f25">${ic('pin')}</i><span><b>Dropped pin</b></span></button><button class="btn danger" data-act="pindel">Remove</button></div>`;
       if (T.length && !S.map.lots.length) h += `<button class="btn wide" data-act="mklots">${ic('lot')} Make pretend lots</button>`;
@@ -507,7 +510,7 @@
       <div class="field"><span>Speed alerts</span>${seg('alerts', s.alerts, [['true', 'On'], ['false', 'Off']])}<p class="soft small">While navigating, tells you when you're more than 4 mph over the limit, or 5 mph under it on a clear stretch. Ride slower any time you need to.</p></div>
       <div class="field"><span>Appearance</span>${seg('theme', s.theme, [['auto', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']])}</div>
       <div class="field"><span>Practice map</span><p class="soft small">Made-up trails and a pretend rider, so you can try things indoors. It's kept separate from your real map.</p>${practice() ? `<button class="btn go wide" data-act="practice">Go back to my real map</button><button class="btn wide" data-act="reset">Reset the practice map</button>` : `<button class="btn wide" data-act="practice">Open the practice map</button>`}</div>
-      <div class="field"><span>App version ${TM.VERSION}</span><button class="btn wide" data-act="check">Check for updates</button><p class="soft small">Trails, landmarks, lots, routes and turn-by-turn navigation.</p></div>`;
+      <div class="field"><span>App version ${TM.VERSION}</span><button class="btn wide" data-act="check">Check for updates</button><p class="soft small">Trails, landmarks, lots, routes, turn-by-turn navigation, free rides and deliveries.</p></div>`;
     }
   };
 
@@ -647,6 +650,7 @@
     const { kind, id } = b.dataset; return kind === 'pin' ? { kind, pos: S.map.pin.pos } : kind === 'trail' && S.view === 'trail' && S.p.at ? { kind: 'spot', pos: S.p.at } : { kind, id };
   }
   function resolve(x, start) {
+    if (x.kind === 'finish') return { pos: x.pos, name: 'the end of your ride' };
     if (x.kind === 'me') return S.fix ? { pos: [S.fix.lng, S.fix.lat], name: 'My location' } : null;
     if (x.kind === 'lm') { const l = lm(x.id); return l && { pos: l.pos, name: l.name }; }
     if (x.kind === 'lot') { const l = lot(x.id); return l && { pos: l.front, name: lotName(l) }; }
@@ -717,6 +721,68 @@
     p.close = false; p.sig = null; p.sel = 0; if (!p.to) show('pick', { slot: 'to' }); else show('route');
   }
 
+  /* ---------- fun modes ---------- */
+  const GAME = () => S.map.game || { points: 0, done: 0, onTime: 0, log: [] };
+  const funWait = () => `<p class="warn">${ic('me')}<span>${practice() ? 'Press Play on the pretend rider, so the app knows where you are.' : esc(S.gpsMsg || 'Finding you…')}</span></p>`;
+  const offTrail = r => r.startGap > TM.route.ON ? `<p class="soft">It starts on the trail, ${D(r.startGap)} from you.</p>` : '';
+  const count = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const funPlan = mode => ({ mode, from: { kind: 'me' }, stops: [], to: null, avoid: new Set(), sel: 0, res: { wait: true } });
+  function funFix(p) { // the first position, or you moved away from where the plan begins
+    const P = S.plan; if (!P || !P.res) return; const here = [p.lng, p.lat]; if (!P.res.wait && (!P.base || G.distLL(P.base, here) < 30)) return;
+    if (S.view === 'free') makeRide(); else makeOrder(P.job);
+  }
+  function makeRide() {
+    const P = S.plan, old = P.res && P.res.routes && P.res.routes[0].sig, s = st.settings; if (!S.fix) { P.res = { wait: true }; gpsOn(); render(); return; }
+    if (S.follow) { S.follow = false; buttons(); } // show the whole ride, not just where I am
+    P.base = [S.fix.lng, S.fix.lat]; P.home = s.rideEnd === 'back' ? undefined : false; P.res = TM.fun.ride(S.map, S.lay, { from: P.base, home: P.home, secs: s.rideMins * 60, not: old });
+    if (P.res.routes) { const e = P.res.ends[1].pos; P.to = { kind: 'finish', pos: e }; if (P.home !== false) P.home = e; P.names = ['My location', 'the end of your ride']; }
+    render(); drawRoute(true);
+  }
+  V.free = {
+    enter: () => makeRide(), leave() { clearMks(); M.routes(null); },
+    html() {
+      const s = st.settings, r = S.plan.res, x = r.routes && r.routes[0]; let h = head('Free ride') + `<div class="step"><button data-act="ridemins" data-d="-5" aria-label="Shorter">−</button><output>${s.rideMins} <small>minutes</small></output><button data-act="ridemins" data-d="5" aria-label="Longer">+</button></div>` + seg('rideend', s.rideEnd, [['back', 'Finish back here'], ['any', 'Finish anywhere']]);
+      if (r.wait) return h + funWait();
+      if (!x) return h + `<p class="warn">${ic('warn')}<span>${esc(r.why)}${r.stuck ? ' Try "Finish anywhere".' : ''}</span></p>`;
+      h += `<div class="stats"><div><b>${mins(x.time).split(' ')[0]}</b><span>${mins(x.time).split(' ').slice(1).join(' ')}</span></div><div><b>${D(x.length).split(' ')[0]}</b><span>${/mi$/.test(D(x.length)) ? 'miles' : 'feet'}</span></div><div><b>${x.turns}</b><span>${x.turns === 1 ? 'turn' : 'turns'}</span></div></div>`;
+      if (Math.abs(x.time - s.rideMins * 60) > s.rideMins * 12) h += `<p class="soft">That's the closest I can get to ${s.rideMins} minutes from here.</p>`;
+      return h + `<button class="btn go wide" data-act="navstart">${ic('me')} Start</button><button class="btn wide" data-act="shuffle">${ic('loop')} Different ride</button>` + offTrail(r) + `<p class="soft">${esc(names(uniq(x.used.map(u => u.trail))))}</p><p class="soft small">The time is an estimate from your speed limits. Closed trails are left out.</p>`;
+    }
+  };
+  function makeOrder(same) {
+    const P = S.plan; if (!S.fix) { P.res = { wait: true }; gpsOn(); render(); return; } if (S.follow) { S.follow = false; buttons(); } P.base = [S.fix.lng, S.fix.lat]; const l = same && lot(same.lot), k = same && lm(same.lm); let o = null;
+    if (l && k) { const res = TM.fun.route(S.map, S.lay, P.base, l, k); if (res.routes) o = { ...same, res }; }
+    if (!o) o = TM.fun.order(S.map, S.lay, { from: P.base, last: P.job }); P.res = o.res || { why: o.why }; P.job = o.res ? { lot: o.lot, lm: o.lm, item: o.item, terms: TM.fun.terms(o.res.routes[0].time) } : null;
+    if (P.job) { P.stops = [{ kind: 'lot', id: o.lot }]; P.to = { kind: 'lm', id: o.lm }; P.names = ['My location', lotName(lot(o.lot)), lm(o.lm).name]; }
+    render(); drawRoute(true);
+  }
+  V.dash = {
+    enter: () => makeOrder(), leave() { clearMks(); M.routes(null); },
+    html() {
+      const P = S.plan, r = P.res, g = GAME(), j = P.job; let h = head('Deliveries') + `<p class="soft">${g.points.toLocaleString()} points, ${g.done} ${g.done === 1 ? 'delivery' : 'deliveries'}${g.done ? `, ${g.onTime} on time` : ''}</p>`;
+      const past = g.log.length ? '<h3>Recent deliveries</h3><div class="list">' + g.log.slice(0, 5).map(x => `<div class="item"><span><b>${esc(x.item)} to ${esc(x.to)}</b><small>${new Date(x.at).toLocaleDateString()}${x.late ? ', late' : ''}</small></span><b>+${x.pts}</b></div>`).join('') + '</div>' : '';
+      if (r.why === 'lots') return h + `<p>Orders are picked up at houses on your pretend lots. You don't have any lots yet.</p><button class="btn go wide" data-act="dashlots">${ic('lot')} Make pretend lots</button>` + past;
+      if (r.why === 'landmarks') return h + '<p>Orders are taken to your landmarks. Add at least one landmark first.</p>' + past;
+      if (r.wait) return h + funWait() + past; if (!j) return h + `<p class="warn">${ic('warn')}<span>${esc(r.why)}</span></p><button class="btn wide" data-act="shuffle">Try again</button>` + past;
+      const x = r.routes[0], t = j.terms, l = lm(j.lm);
+      return h + `<div class="list"><div class="item">${lotIcon}<span><small>Pick up ${esc(j.item.toLowerCase())}</small><b>${esc(P.names[1])}</b></span></div><div class="item">${lmIcon(l.icon)}<span><small>Take it to</small><b>${esc(l.name)}</b></span></div></div>
+        <div class="stats"><div><b>${D(x.length).split(' ')[0]}</b><span>${/mi$/.test(D(x.length)) ? 'miles' : 'feet'}</span></div><div><b>${count(t.limit)}</b><span>time limit</span></div><div><b>${t.base + t.time + t.safe}</b><span>points max</span></div></div>
+        <button class="btn go wide" data-act="navstart">${ic('bag')} Accept and start</button><button class="btn wide" data-act="shuffle">Different order</button>` + offTrail(r) +
+        `<p class="soft small">${t.base} for delivering, up to ${t.time} for being quick, ${t.safe} for never speeding. Going more than 4 mph over a limit costs ${t.fine} points each time, and speeding never saves time. Riding right at the limits earns most or all of the bonus.</p>` + past;
+    }
+  };
+  // What navigation needs to know about the mode: its own words at each stop
+  function funWords(mode, job, left) {
+    if (mode === 'ride') return { loop: true, texts: ["That's the end of your ride."] }; if (!job) return {};
+    const to = `Delivered to ${tag({ kind: 'lm', id: job.lm })}.`; return { texts: left > 1 ? [`Order picked up at ${tag({ kind: 'lot', id: job.lot })}. Now take it to ${tag({ kind: 'lm', id: job.lm })}.`, to] : [to] };
+  }
+  function jobPaint(n) {
+    const a = document.getElementById('n-job'), b = document.getElementById('n-clock'); if (!a || !n.score) return; const left = n.score.left, late = left <= 0;
+    a.textContent = (n.left.length > 1 ? `Pick up ${n.job.item.toLowerCase()}` : `Take ${n.job.item.toLowerCase()} to ${n.names[n.names.length - 1]}`) + (n.score.fast ? `. Speeding: −${n.score.fast * n.score.t.fine}` : '');
+    b.textContent = late ? 'No time bonus' : count(left) + ' left'; a.parentNode.classList.toggle('late', late);
+    const tall = a.parentNode.offsetHeight; if (n.tall !== tall) { n.tall = tall; size(); } // longer words can take a second line
+  }
+
   /* ---------- navigation ---------- */
   const placeInfo = r => { const e = r.ends.slice(1); return { gaps: e.map(x => x.gap), from: e.map(x => x.from) }; };
   const short = m => { const ft = m / G.FT; if (ft < 15) return 'Now'; if (ft >= 1000) return D(m); const k = ft < 100 ? 10 : 50; return Math.round(ft / k) * k + ' ft'; };
@@ -724,11 +790,11 @@
   function startNav() {
     const p = S.plan, r = p && p.res && p.res.routes; if (!r || S.rec || p.from.kind !== 'me') return;
     const route = r[p.sel], left = p.stops.concat(p.to), names = p.names.slice(1), heading = S.fix && S.fix.hdg != null && S.fix.spd > 1 ? (90 - S.fix.hdg) * Math.PI / 180 : null;
-    const run = TM.nav.create(route, { names, ...placeInfo(p.res) });
-    S.nav = { run, route, left, names, label: route.labels[0], free: false, hold: false, s: null, m: 0, at: 0, brg: null, zoom: null, last: null, dist: 0, t0: null, tried: -1e12, away: false, turned: -1e12, goal: p.res.ends[p.res.ends.length - 1].from };
+    const run = TM.nav.create(route, { names, ...placeInfo(p.res), ...funWords(p.mode, p.job, left.length) });
+    S.nav = { mode: p.mode, home: p.home, job: p.job, score: p.job ? TM.fun.score(p.job.terms) : null, run, route, left, names, label: route.labels[0], free: false, hold: false, s: null, m: 0, at: 0, brg: null, zoom: null, last: null, dist: 0, t0: null, tried: -1e12, away: false, turned: -1e12, goal: p.res.ends[p.res.ends.length - 1].from };
     S.follow = false; S.fz = null; $('#toast').className = ''; document.documentElement.classList.add('nav'); keepAwake(true); gpsOn(); M.me(null);
     if (practice()) { const s = S.sim; S.nav.sim = { ride: s.ride, rate: s.rate }; s.ride = 'route'; s.rate = 1; s.open = false; s.rider = null; simNew(); s.play = true; }
-    say(run.start(heading) ? 'Turn around when you can.' : route.steps[0].text + '.');
+    say((p.job ? `Pick up the order at ${names[0]}. ` : '') + (run.start(heading) ? 'Turn around when you can.' : route.steps[0].text + '.'));
     show('nav'); top(); buttons(); if (S.fix) navFix(S.fix); requestAnimationFrame(navLoop);
   }
   function stopNav() {
@@ -740,7 +806,8 @@
     const n = S.nav; if (!n || n.done) return; const s = n.s = n.run.update(p); n.at = performance.now(); if (n.t0 == null) n.t0 = p.t; n.t1 = p.t;
     const q = [p.lng, p.lat]; if (!n.last) n.last = q; else if (p.acc <= 25) { const d = G.distLL(n.last, q); if (d > 5 && d < 80) { n.dist += d; n.last = q; } else if (d >= 80) n.last = q; }
     s.say.forEach(x => { if ((!x.speed || st.settings.alerts) && say(x.text, x) === false) n.run.missed(x.speed); });
-    if (s.stopped != null) { n.left.shift(); toast('Stop reached'); navMarks(); }
+    if (n.score && n.score.tick(p.t, s)) toast(`Too fast: −${n.score.t.fine} points`);
+    if (s.stopped != null) { n.left.shift(); toast(n.job ? 'Order picked up' : 'Stop reached'); navMarks(); }
     if (s.arrived) { arrived(); return; }
     if (s.on && !s.need) n.away = false;
     if (s.need && p.t - n.tried > (n.away ? 5000 : 3000)) { n.tried = p.t; reroute(p, s); if (n.done) return; }
@@ -748,12 +815,14 @@
   }
   function reroute(p, s) {
     const n = S.nav, list = [{ pos: [p.lng, p.lat], name: 'My location' }].concat(n.left.map(x => resolve(x))); if (list.some(x => !x)) return;
-    const res = TM.route.plan(S.map, S.lay, list, { avoid: S.plan.avoid, close: S.plan.close, heading: s.dir });
+    let res = null; // A free ride gets a new random route for the time that's left
+    if (n.mode === 'ride' && (s.time > 90 || n.home === false)) { res = TM.fun.ride(S.map, S.lay, { from: list[0].pos, home: n.home, secs: Math.max(60, s.time), heading: s.dir }); if (res.routes && res.startGap <= 25) { const e = res.ends[1].pos; n.goal = e; n.left = [{ kind: 'finish', pos: e }]; list[1] = resolve(n.left[0]); } }
+    if (!res || !res.routes) res = TM.route.plan(S.map, S.lay, list, { avoid: S.plan.avoid, close: S.plan.close, heading: s.dir });
     if (res.here) { if (res.at === list.length - 1) { say(`You've arrived at ${list[res.at].name}.`, { cut: true }); arrived(); } else { n.left.splice(res.at - 1, 1); reroute(p, s); } return; }
     const lost = !res.routes || res.startGap > 25;
     if (lost) { if (!n.away) say(res.routes || !res.why ? 'Head back to the trail.' : "I can't find a way from here. Head back to the route.", { cut: true }); n.away = true; return; }
     const route = res.routes.find(r => r.labels.includes(n.label)) || res.routes[0], names = list.slice(1).map(x => x.name), was = s.joined;
-    n.run = TM.nav.create(route, { names, ...placeInfo(res), carry: n.run }); n.route = route; n.names = names; n.away = false; n.reroutes = (n.reroutes || 0) + 1;
+    n.run = TM.nav.create(route, { names, ...placeInfo(res), ...funWords(n.mode, n.job, n.left.length), carry: n.run }); n.route = route; n.names = names; n.away = false; n.reroutes = (n.reroutes || 0) + 1;
     const z = n.s = n.run.update(p); n.m = z.m; simReroute();
     if (was) {
       if (n.run.start(s.dir)) { if (p.t - n.turned > 15000) { say((s.need === 'off' ? 'Rerouting. ' : '') + 'Turn around when you can.', { cut: true }); n.turned = p.t; } }
@@ -761,14 +830,19 @@
     }
     navMarks();
   }
-  function arrived() {
-    const n = S.nav; n.done = true; const secs = Math.max(1, (n.t1 - n.t0) / 1000), info = { name: n.names[n.names.length - 1], secs, dist: n.dist, mph: n.dist / secs / G.MPH, gap: n.run.halts.length ? S.plan.res && G.distLL(n.run.at(n.run.L), n.goal) : 0 };
+  function arrived(early) {
+    const n = S.nav; n.done = true; if (n.t0 == null) n.t0 = n.t1 = 0; const secs = Math.max(1, (n.t1 - n.t0) / 1000), info = { name: n.names[n.names.length - 1], secs, dist: n.dist, mph: n.dist / secs / G.MPH, gap: n.run.halts.length ? S.plan.res && G.distLL(n.run.at(n.run.L), n.goal) : 0 };
+    if (n.mode === 'ride') { info.title = early ? 'Ride ended' : 'Ride finished'; info.name = ''; info.gap = 0; info.again = 'free'; if (early) n.goal = S.fix ? [S.fix.lng, S.fix.lat] : n.goal; }
+    if (n.score) {
+      const r = info.score = n.score.result(), g = GAME(); info.title = 'Delivered!'; info.again = 'dash';
+      quiet({ game: { points: g.points + r.total, done: g.done + 1, onTime: g.onTime + (r.late ? 0 : 1), log: [{ at: Date.now(), item: n.job.item, to: info.name, pts: r.total, late: r.late }].concat(g.log).slice(0, 20) } });
+    }
     stopNav(); S.plan = null; show('arrived', info); M.marker && (mks = [M.marker(n.goal, 'end', 'B')]); M.go(n.goal, 18);
   }
   function navMarks() { const n = S.nav; clearMks(); n.left.forEach((x, i) => { const a = resolve(x), pos = a && (a.pos || n.run.at(n.run.halts[Math.min(i, n.run.halts.length - 1)].m)); if (pos) mks.push(M.marker(pos, i === n.left.length - 1 ? 'end' : 'mid', i === n.left.length - 1 ? 'B' : String(i + 1))); }); }
   function navPaint() {
     const n = S.nav; if (!n || n.done || !n.s) return; const s = n.s, e = id => document.getElementById(id), T = trail(s.trail), old = !practice() && Date.now() - S.fixAt > 6000;
-    let h; const nextTrail = s.step.trail && trail(s.step.trail), endName = n.names[s.step.stop] || '';
+    let h; const nextTrail = s.step.trail && trail(s.step.trail), endName = n.mode === 'ride' ? 'End of your ride' : n.names[s.step.stop] || ''; jobPaint(n);
     if (n.away || !s.joined || !s.on && s.d > 30) { const me = [S.fix.lng, S.fix.lat], v = G.frame(me).to(n.run.at(s.m)), way = 90 - Math.atan2(v[1], v[0]) * 180 / Math.PI - (s.dir != null ? 90 - s.dir * 180 / Math.PI : n.brg || 0); h = `<div class="main"><i class="aim" style="transform:rotate(${Math.round(way)}deg)">${turnIcon('straight')}</i><div><b>${short(s.d)}</b><span>${n.away || s.joined ? 'Head back to the trail' : 'Go to ' + esc(T.name)}</span></div></div>`; }
     else if (s.opp) h = `<div class="main">${turnIcon('uturn')}<div><b>Turn around</b><span>${esc(T.name)}</span></div></div>`;
     else {
@@ -781,7 +855,8 @@
     const u = $('#hud'); if (!u.firstChild) u.innerHTML = `<div class="speed" id="n-sp"><i class="sign" id="n-lim"></i><div><b id="n-mph"></b><small>mph</small></div></div><div class="on"><span id="n-on"></span></div><button data-act="recenter" id="n-re" hidden>${ic('me')} Recenter</button>`;
     e('n-lim').textContent = s.limit; e('n-mph').textContent = old ? '--' : Math.round(s.mph); e('n-sp').classList.toggle('over', s.over && s.on && !old); e('n-on').textContent = s.on && s.joined && !n.free ? T.name : ''; e('n-re').hidden = !n.free;
     if (e('n-arr')) { e('n-arr').textContent = clock(s.time).replace(/\s?[AP]M/i, ''); e('n-left').textContent = mins(s.time).split(' ')[0]; e('n-unit').textContent = s.time >= 3600 ? 'hr' : s.time < 60 ? 'sec' : 'min'; if (s.time >= 3600) e('n-left').textContent = Math.floor(s.time / 3600) + ':' + String(Math.floor(s.time % 3600 / 60)).padStart(2, '0'); const d = D(s.left).split(' '); e('n-dist').textContent = d[0]; e('n-du').textContent = d[1] === 'mi' ? 'miles' : 'feet'; }
-    M.routes([{ line: n.run.cut(Math.min(n.m, s.m) - 2, n.run.L) }], 0, !s.on ? [[[S.fix.lng, S.fix.lat], n.run.at(s.m)]] : null);
+    const from = Math.min(n.m, s.m) - 2; // a free ride crosses itself, so while riding show only the part coming up
+    M.routes([{ line: n.run.cut(from, n.mode === 'ride' && !n.free ? from + 350 : n.run.L) }], 0, !s.on ? [[[S.fix.lng, S.fix.lat], n.run.at(s.m)]] : null);
     const k = s.step, bend = s.on && /left|right|uturn/.test(k.type) && s.dist < 150; M.turn(bend ? n.run.cut(k.m - 12, k.m + 16) : null); n.pad = M.navPad();
   }
   setInterval(() => { if (S.nav && S.nav.s && !practice() && Date.now() - S.fixAt > 6000) navPaint(); }, 1000);
@@ -805,7 +880,7 @@
   }
   V.nav = {
     enter() { navMarks(); navPaint(); }, after: () => navPaint(),
-    html: () => `<div class="stats nv"><div><b id="n-arr">--</b><span>arrival</span></div><div><b id="n-left">--</b><span id="n-unit">min</span></div><div><b id="n-dist">--</b><span id="n-du">miles</span></div></div>
+    html: () => `<div class="stats nv"><div><b id="n-arr">--</b><span>arrival</span></div><div><b id="n-left">--</b><span id="n-unit">min</span></div><div><b id="n-dist">--</b><span id="n-du">miles</span></div></div>${S.nav && S.nav.score ? '<div class="job"><span id="n-job"></span><b id="n-clock"></b></div>' : ''}
       <div class="grid4"><button class="tile" data-act="overview">${ic('route')}Overview</button><button class="tile" data-act="navlist">${ic('list')}Steps</button><button class="tile" data-act="mute" aria-pressed="${!st.settings.voice}">${ic(st.settings.voice ? 'sound' : 'mute')}${st.settings.voice ? 'Sound on' : 'Muted'}</button><button class="tile end" data-act="navend">${ic('x')}End</button></div>`
   };
   V.navlist = {
@@ -816,8 +891,9 @@
   };
   V.arrived = {
     leave: () => clearMks(),
-    html: () => head("You've arrived") + `<p class="addr">${esc(S.p.name)}</p>${S.p.gap > TM.route.ON ? `<p class="soft">It's ${D(S.p.gap)} off the trail, at the red marker.</p>` : ''}<div class="stats"><div><b>${mins(S.p.secs).split(' ')[0]}</b><span>${mins(S.p.secs).split(' ').slice(1).join(' ')}</span></div><div><b>${D(S.p.dist).split(' ')[0]}</b><span>${/mi$/.test(D(S.p.dist)) ? 'miles' : 'feet'}</span></div><div><b>${Math.round(S.p.mph)}</b><span>mph average</span></div></div><button class="btn go wide" data-act="home">Done</button>`
+    html: () => head(S.p.title || "You've arrived") + `${S.p.name ? `<p class="addr">${esc(S.p.name)}</p>` : ''}${scoreCard(S.p.score)}${S.p.gap > TM.route.ON ? `<p class="soft">It's ${D(S.p.gap)} off the trail, at the red marker.</p>` : ''}<div class="stats"><div><b>${mins(S.p.secs).split(' ')[0]}</b><span>${mins(S.p.secs).split(' ').slice(1).join(' ')}</span></div><div><b>${D(S.p.dist).split(' ')[0]}</b><span>${/mi$/.test(D(S.p.dist)) ? 'miles' : 'feet'}</span></div><div><b>${Math.round(S.p.mph)}</b><span>mph average</span></div></div>${S.p.again ? `<div class="grid2"><button class="btn" data-act="home">Done</button><button class="btn go" data-act="${S.p.again}">${S.p.again === 'dash' ? 'Next order' : 'Ride again'}</button></div>` : '<button class="btn go wide" data-act="home">Done</button>'}`
   };
+  const scoreCard = r => !r ? '' : `<div class="sum"><div><span>Delivery</span><span>+${r.base}</span></div><div><span>${r.late ? 'Late, no time bonus' : 'Time bonus'}</span><span>+${r.time}</span></div><div>${r.fast ? `<span>Speeding, ${r.fast} ${r.fast === 1 ? 'time' : 'times'}</span><span class="neg">−${r.fine}</span>` : `<span>Never speeding</span><span>+${r.safe}</span>`}</div><div class="all"><span>Points</span><span>${r.total}</span></div></div><p class="soft">You have ${GAME().points.toLocaleString()} points.</p>`;
   // Practice only: keep the pretend rider on the new route, or send it the wrong way on purpose
   function simReroute() {
     const s = S.sim; if (!s || s.ride !== 'route' || !s.rider) return; const F = TM.practice.F, was = s.rider, c0 = G.cum(s.path), here = G.at(s.path, c0, was.m), xy = S.nav.route.line.map(F.to), c = G.cum(xy); if (c[c.length - 1] < 1) return;
@@ -939,6 +1015,7 @@
       if (S.view === 'save') { const F = S.rec.form; F[k] = k === 'open' ? v === 'true' : v; if (k === 'mode') { F.touched = false; suggestLimit(); } }
       else if (S.view === 'trail') { const t = trail(S.p.id); if (k === 'open' && String(t.open) !== v) commit(patchTrail(t.id, { open: v === 'true' }), t.name + (v === 'true' ? ' opened' : ' closed')); if (k === 'dir' && (v === 'both') !== (t.dir === 'both')) commit(patchTrail(t.id, { dir: v === 'both' ? 'both' : 'forward' }), t.name + (v === 'both' ? ' is two-way' : ' is one-way')); }
       else if (k === 'radius') { st.set('radius', +v); recompute(); toast(S.sugg.length + (S.sugg.length === 1 ? ' junction' : ' junctions') + ' to check'); }
+      else if (k === 'rideend') { st.set('rideEnd', v); makeRide(); return; }
       else if (k === 'lots') showLots(v === 'true');
       else if (k === 'voice' || k === 'alerts') { st.set(k, v === 'true'); if (k === 'voice' && v !== 'true') TM.voice.stop(); }
       else if (k === 'theme') { st.set('theme', v); theme(); }
@@ -994,7 +1071,14 @@
       }
       st.set('satellite', !st.settings.satellite); theme(); buttons();
     },
-    navstart: startNav, navend() { TM.voice.stop(); stopNav(); show('route'); }, navlist: () => show('navlist'), tonav: () => show('nav'),
+    free() { S.plan = funPlan('ride'); show('free'); }, dash() { S.plan = funPlan('job'); show('dash'); }, shuffle() { if (S.view === 'free') makeRide(); else makeOrder(); },
+    ridemins(b) { st.set('rideMins', Math.max(5, Math.min(120, st.settings.rideMins + +b.dataset.d))); makeRide(); },
+    dashlots() { commit({ lots: TM.lots.make(S.map) }, 'Lots made'); if (!st.settings.lots) st.set('lots', true); recompute(); A.dash(); },
+    navstart: startNav,
+    async navend() {
+      const n = S.nav; if (n.score && (await ask('Cancel this delivery?', "You won't get any points for it.", [['Keep going', 'go'], ['Cancel delivery', 'danger']]) !== 1 || S.nav !== n)) return;
+      TM.voice.stop(); if (n.mode === 'ride') { arrived(true); return; } stopNav(); show(n.score ? 'dash' : 'route');
+    }, navlist: () => show('navlist'), tonav: () => show('nav'),
     fromme() { S.plan.from = { kind: 'me' }; S.plan.sig = null; show('route'); },
     overview() { const n = S.nav; navFree(); M.flat(); M.fit([n.run.cut(n.m, n.run.L)], 18.5); },
     recenter() { const n = S.nav; n.free = false; n.hold = false; n.zoom = null; navPaint(); buttons(); },
@@ -1050,7 +1134,7 @@
     if (S.held) { S.held = false; return; } if (S.rec || ink || S.nav) return;
     if (S.view === 'place') { if (!S.p.id) { S.p.pos = [e.lngLat.lng, e.lngLat.lat]; mks[0].setLngLat(S.p.pos); V.place.near(); render(); } return; }
     if (S.view === 'lmmove') { S.p.pos = S.spot = [e.lngLat.lng, e.lngLat.lat]; mks[0].setLngLat(S.spot); spotInfo(); return; }
-    if (['trim', 'lmedit', 'steps', 'avoid'].includes(S.view)) return;
+    if (['trim', 'lmedit', 'steps', 'avoid', 'free', 'dash'].includes(S.view)) return;
     const hitLot = () => { const f = M.gl.queryRenderedFeatures(e.point, { layers: ['lots'] })[0]; return f && f.properties.id; };
     if (S.view === 'pick') {
       const k = M.hit(e.point, ['lm'], 18), l = !k && !M.hit(e.point, ['trail', 'trail-closed'], 10) && hitLot(), pin = e.originalEvent && e.originalEvent.target.closest('.pin');

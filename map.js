@@ -176,7 +176,8 @@
     // Keep things clear of the sheet and the top bar
     pad() {
       const s = document.getElementById('sheet').getBoundingClientRect(), t = document.getElementById('top').getBoundingClientRect(), H = innerHeight;
-      return { top: Math.min(H * 0.3, Math.max(60, t.bottom + 20)), bottom: Math.min(H * 0.58, H - s.top + 25), left: 35, right: 75 };
+      const top = Math.min(H * 0.3, Math.max(60, t.bottom + 20)), tall = parseFloat(document.getElementById('sheet').style.height) || H - s.top; // where the panel will be once it stops sliding
+      return { top, bottom: Math.min(H - top - 110, tall + 20), left: 35, right: 75 };
     },
     fit(lines, maxZoom, quick) {
       const b = G.bounds(lines); if (!b) return;

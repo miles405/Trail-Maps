@@ -12,7 +12,8 @@
     const mi = Math.round(m / G.MI * 10) / 10; return mi === 1 ? '1 mile' : mi + ' miles';
   }
 
-  /* route: from TM.route.plan. o: { names: stops then destination, gaps: how far each is off the trail, from: where each really is, carry: the run this replaces } */
+  /* route: from TM.route.plan. o: { names: stops then destination, gaps: how far each is off the trail, from: where each really is, carry: the run this replaces,
+     texts: what to say at each stop instead of the usual words, loop: the route may pass the same place many times } */
   function create(route, o) {
     o = o || {}; const names = o.names || [], gaps = o.gaps || [], f = G.frame(route.line[0]), xy = route.line.map(f.to), c = G.cum(xy), L = c[c.length - 1], old = o.carry;
     const parts = route.used.map(u => ({ a: c[u.i0], b: c[u.i1], trail: u.trail, v: u.v, mph: Math.round(u.v / MPH) }));
@@ -42,7 +43,7 @@
       return z > 3 ? ', on your left' : z < -3 ? ', on your right' : '';
     };
     const place = s => names[s.stop] || (s.type === 'arrive' ? 'your destination' : 'your stop');
-    const there = s => `${s.type === 'arrive' ? "You've arrived at" : 'This is your stop,'} ${place(s)}.` + (gaps[s.stop] > 8 ? ` It's ${spoken(gaps[s.stop])} off the trail${side(s.stop)}.` : '');
+    const there = s => (o.texts && o.texts[s.stop] ? o.texts[s.stop] : `${s.type === 'arrive' ? "You've arrived at" : 'This is your stop,'} ${place(s)}.`) + (gaps[s.stop] > 8 ? ` It's ${spoken(gaps[s.stop])} off the trail${side(s.stop)}.` : '');
     const later = s => (s.type === 'arrive' ? `you'll arrive at ${place(s)}` : s.type === 'stop' ? `you'll reach ${place(s)}` : low(s.text));
 
     function update(p) {
@@ -52,10 +53,10 @@
       let dir = p.hdg != null && spd > 1 ? (90 - p.hdg) * Math.PI / 180 : null;
       if (dir == null && spd > 1 && Z.trail.length) { const a = Z.trail[0].q; if (G.dist(a, q) > 6) dir = Math.atan2(q[1] - a[1], q[0] - a[0]); }
       Z.trail.push({ q }); if (Z.trail.length > 4) Z.trail.shift();
-      const thr = clamp(p.acc * 1.3, 12, 25), end = halts[Z.halt].m;
-      let b = Z.joined ? search(q, Math.max(Z.floor, Z.m - 30), Math.min(end, Z.m + Math.max(40, spd * dt * 2.5 + 30)), dir, Z.m) : search(q, Z.floor, end, dir, Z.m);
+      const thr = clamp(p.acc * 1.3, 12, 25), end = halts[Z.halt].m, far = o.loop ? Math.min(end, Z.m + 150) : end; // a loop must not jump to a later lap
+      let b = Z.joined ? search(q, Math.max(Z.floor, Z.m - 30), Math.min(end, Z.m + Math.max(40, spd * dt * 2.5 + 30)), dir, Z.m) : search(q, Z.floor, far, dir, Z.m);
       if (Z.joined && b.d > thr) { // Cut a corner and came back further along?
-        const w = search(q, Z.m, end, dir, Z.m); if (w.d <= thr * 0.7 && !w.opp && dir != null) { if (++Z.skip >= 2) { b = w; Z.m = w.m; } } else Z.skip = 0;
+        const w = search(q, Z.m, far, dir, Z.m); if (w.d <= thr * 0.7 && !w.opp && dir != null) { if (++Z.skip >= 2) { b = w; Z.m = w.m; } } else Z.skip = 0;
       } else Z.skip = 0;
       const on = b.d <= thr;
       if (on) {

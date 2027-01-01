@@ -152,4 +152,9 @@ dialog::backdrop { background: rgba(0,0,0,.45); } dialog h2 { margin: 0 0 8px; f
 #hud .on { flex: 1; min-width: 0; text-align: center; } #hud .on span { display: inline-block; max-width: 100%; background: #1677e8; color: #fff; font-weight: 700; border-radius: 12px; padding: 6px 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: var(--shadow); } #hud .on span:empty { display: none; }
 #hud button { pointer-events: auto; min-height: 58px; border-radius: 16px; background: #0b66d0; color: #fff; font-weight: 700; padding: 0 16px; box-shadow: var(--shadow); display: flex; align-items: center; gap: 8px; } #hud button[hidden] { display: none; }
 .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .tile.end { background: #cf2a20; color: #fff; border-color: transparent; }
-@media (min-width: 700px) { #hud { right: auto; width: 392px; } }#turn .aim { display: grid; flex: none; }
+@media (min-width: 700px) { #hud { right: auto; width: 392px; } }
+#turn .aim { display: grid; flex: none; }
+
+/* fun modes */
+.job { display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; } .job span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; } .job b { font-size: 22px; font-variant-numeric: tabular-nums; white-space: nowrap; } .job.late b { font-size: 16px; color: var(--soft); }
+.sum { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px 14px; } .sum div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; } .sum div + div { border-top: 1px solid var(--line); } .sum .all { font-size: 22px; font-weight: 700; } .sum .neg { color: var(--red); }

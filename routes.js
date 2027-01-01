@@ -175,8 +175,8 @@
     }
     const go = W => { const legs = []; for (let i = 1; i < stops.length; i++) { g.heading = i === 1 ? headed : null; const l = finish(g, stops[i - 1], stops[i], W, explore(g, stops[i - 1], W)); if (!l) return null; legs.push(l); } return measure(g, legs); };
     const routes = [], add = (r, label) => { if (!r) return; const x = routes.find(q => q.sig === r.sig); if (x) { if (!x.labels.includes(label)) x.labels.push(label); } else routes.push({ ...r, labels: [label] }); };
-    add(go(WAY.time), 'Fastest'); add(go(WAY.turns), 'Fewest turns'); add(go(WAY.dist), 'Shortest');
-    if (routes.length < 3) {
+    add(go(WAY.time), 'Fastest'); if (!o.one) add(go(WAY.turns), 'Fewest turns'); if (!o.one) add(go(WAY.dist), 'Shortest');
+    if (!o.one && routes.length < 3) {
       // Look for one more that is honestly different: push away from what we have, piece by piece
       const F = routes[0], tries = [], ps = [...new Set(routes.flatMap(r => r.used.map(u => u.p)))], away = (hit, k) => ({ len: (e, m) => (m / e.v) * (hit(e.p) ? k : 1), turn: j => j.secs, pen: 15 });
       for (const k of [1.5, 2.5, 5]) tries.push(away(p => ps.includes(p), k)); for (const p of ps) tries.push(away(x => x === p, 50));
@@ -185,5 +185,5 @@
     }
     return { routes: routes.slice(0, 3), ends, notes, startGap: first.d, startTrail: g.P[first.p].t.id };
   }
-  TM.route = { plan, graph, ON };
+  TM.route = { plan, graph, ON, join, back, snapTo, measure };
 })();

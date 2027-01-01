@@ -5,7 +5,7 @@
   const TM = (self.TM = self.TM || {});
   const PRE = 'trail-maps-nav';
   let db = null, space = null;
-  const EMPTY = () => ({ v: 1, trails: [], junctions: [], rejected: [], landmarks: [], lots: [], pin: null, favs: [], recents: [] });
+  const EMPTY = () => ({ v: 1, trails: [], junctions: [], rejected: [], landmarks: [], lots: [], pin: null, favs: [], recents: [], game: { points: 0, done: 0, onTime: 0, log: [] } });
 
   function open(name) {
     return new Promise((ok, no) => {
@@ -71,7 +71,7 @@
     async fixes(sid) { return req(db.transaction('fixes').objectStore('fixes').index('sid').getAll(sid)); },
     dropSession(sid) { return tx(['sessions', 'fixes'], t => wipe(t, sid)); },
 
-    settings: Object.assign({ theme: 'auto', radius: 30, satellite: false, gps: false, lots: true, voice: true, alerts: true, space: 'home', welcomed: false }, readLS()),
+    settings: Object.assign({ theme: 'auto', radius: 30, satellite: false, gps: false, lots: true, voice: true, alerts: true, rideMins: 15, rideEnd: 'back', space: 'home', welcomed: false }, readLS()),
     set(k, v) { this.settings[k] = v; try { localStorage.setItem(PRE + ':settings', JSON.stringify(this.settings)); } catch (e) { /* private mode */ } },
 
     async backup() {
@@ -111,6 +111,9 @@
       if (b.map.pin && pt(b.map.pin.pos)) map.pin = { pos: b.map.pin.pos, at: num(b.map.pin.at) ? b.map.pin.at : Date.now() };
       map.favs = (Array.isArray(b.map.favs) ? b.map.favs : []).filter(i => ids.has(i));
       map.recents = (Array.isArray(b.map.recents) ? b.map.recents : []).filter(x => x && num(x.at) && (x.id ? ids.has(x.id) : pt(x.pos))).map(x => x.id ? { id: x.id, at: x.at } : { pos: x.pos, at: x.at }).slice(0, 20);
+      // Delivery points. Older backups have none, and then the points on this phone stay as they are.
+      const w = b.map.game, whole = x => num(x) ? Math.max(0, Math.round(x)) : 0;
+      if (w && typeof w === 'object') map.game = { points: whole(w.points), done: whole(w.done), onTime: whole(w.onTime), log: (Array.isArray(w.log) ? w.log : []).filter(x => x && num(x.at)).slice(0, 20).map(x => ({ at: x.at, item: String(x.item || '').slice(0, 40), to: String(x.to || '').slice(0, 60), pts: whole(x.pts), late: !!x.late })) }; else delete map.game;
       return { map, passes, photos, made: b.made, practice: !!b.practice };
     }
   };
